@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.0 — 2026-11-30
+**Direção de som em três modos, estúdio REAPER, crítica com nota e aparelho do acervo.**
+- **Direção de som** (`scripts/direcao_som.py`, `scripts/lib/som_direcao.py`): no briefing, antes da trilha, a skill pergunta uma vez *"Que direção de som você quer para este filme?"* — **1 Claude decide**, **2 Direção sonora aprofundada** (duas hipóteses para o trecho decisivo, comparadas só naquela região com loudness igualado, decisão guardada) ou **3 SFX APPLE (BETA)**. Aceita número, nome ou descrição; "faça tudo" = modo 1; música reservada → só essa pergunta; projeto antigo retoma em modo 1 sem perguntar; pedido só de texto, QA ou ajuste sem som não abre o menu. Os três modos chegam ao mesmo QA.
+- **`references/sfx-apple-beta.md`**: pesquisa sobre lançamentos, clipes e Reels da Apple e sobre designers de som, com as fontes e separando caso documentado de aplicação do estúdio; lida por seção.
+- **`references/sound.md` § Gesto antes de decoração**: som da matéria e do gesto antes de enfeitar cada corte; nada de escada de notas ascendentes nem "UI genérica" por padrão; trilha escolhida por uma hipótese audível, não só pelo encaixe do drop; escuta real separada de medição; locução com intenção e pausas.
+- **REAPER por script** (`scripts/reaper_sessao.py`, `scripts/reaper/montar_sessao.lua`, `references/reaper.md`): sessão editável a partir dos mesmos cues e eventos, render sem janela travada.
+- **Crítica com nota** (`scripts/critica.py`, `references/critica.md`): kit de revisão do MP4 e subagente crítico, ≥ 2 rodadas, tudo ≥ 8 antes de mostrar.
+- **Trilha**: `perfil_trilha.py` (harmônica × dura, trechos de ruído/"riser") e `lib/nivel.py` (`finish.py --music-db auto`).
+- **Logo na paleta do filme**: `scripts/logo_cores.py` recolore o logo do cliente por mapa de gradiente.
+- **Aparelho protagonista**: `acervo.py aparelho <notebook|celular|relogio|tablet|fone>` usa primeiro o modelo do acervo local e lista as texturas/materiais com logo a retirar; sem modelo, roteiro de busca com licença (grátis → baixar e registrar; pago → valor e espera). Notebook de apresentação: silhueta de MacBook, tampa limpa, sem logotipo.
+- **Saída curta**: `qa_frames.py --curto` e `studio.py state … --curto`; "Leitura por etapa" no `SKILL.md`.
+- Testes novos: `tests/run_direcao_som.py` (24 checagens).
+
 ## v1.3.0 — 2026-11-28
 **Acervo de referências, aparelho real e acabamento orgânico.**
 - **`scripts/acervo.py` + `references/acervo.md`**: acervo grátis de modelos 3D (CC0/CC-BY), HDRIs de estúdio, materiais PBR e telas reais
