@@ -20,7 +20,7 @@ def estado(projeto):
     p = os.path.join(projeto or '', 'studio-state.json')
     return json.load(open(p, encoding='utf8')) if projeto and os.path.exists(p) else None
 
-NOME = {'musica': 'a música', 'storyboard': 'o storyboard', 'paleta-sonora': 'o som', 'locucao': 'a locução', 'direcao-visual': 'a direção visual', 'foley': 'os efeitos', 'mix': 'a mixagem', 'assets': 'as imagens', 'master': 'o master', 'brief': 'o briefing'}
+NOME = {'musica': 'a música', 'direcao-som': 'a direção de som', 'storyboard': 'o storyboard', 'paleta-sonora': 'o som', 'locucao': 'a locução', 'direcao-visual': 'a direção visual', 'foley': 'os efeitos', 'mix': 'a mixagem', 'assets': 'as imagens', 'master': 'o master', 'brief': 'o briefing'}
 CHECK = {
     'autonomo': 'Você delegou: eu decido, reviso internamente e entrego uma versão pronta. Você só entra se quiser mudar algo.',
     'hibrido': 'Eu decido tudo, menos {reservado}. Paro só para isso e sigo com o resto em paralelo.',

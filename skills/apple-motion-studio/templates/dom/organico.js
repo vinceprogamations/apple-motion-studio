@@ -1,6 +1,6 @@
 // apple-motion-studio — kit orgânico: folhas em profundidade (deriva, explosão, vórtice) e respingos líquidos em cor chapada
 // (SVG metaballs, sem luz nem sombra: nota do usuário). Tudo é função do tempo, com sementes fixas. Inclua depois de anim.js.
-// Folhas: PNG com alfa em img/folha1..9.png (recorte de uma grade gerada, fundo preto removido). Origem: filme de barbearia orgânico (28/11/2026).
+// Folhas: PNG com alfa em img/folha1..9.png (recorte de uma grade gerada, fundo preto removido). Origem: filme orgânico (28/11/2026).
 // CSS mínimo: .leaf{position:absolute;left:0;top:0;pointer-events:none;transform-origin:50% 50%} svg.splash{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 const R = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 

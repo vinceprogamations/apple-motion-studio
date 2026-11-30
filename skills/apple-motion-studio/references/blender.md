@@ -2,7 +2,7 @@
 
 ## Quando usar (decisão por plano)
 - **Padrão para os planos principais de produto físico** quando material, reflexo, luz, sombra, profundidade ou close decidem a
-  qualidade: no comparativo do mesmo plano (Ressoa R1, `engine-3d.md`), o Blender ficou visivelmente superior na avaliação do
+  qualidade: no comparativo do mesmo plano (um filme de teste, `engine-3d.md`), o Blender ficou visivelmente superior na avaliação do
   usuário (sombra de contato, microtextura, reflexos entre peças). Use-o no master quando o teste no ambiente confirmar o ganho
   e o render couber no prazo (≈ 8,5 s/quadro 1080p, 64 amostras, RTX 3050).
 - **Three.js** para prévias rápidas, planos que já atingem o padrão e quando a edição em tempo real decide (UI viva na tela,
@@ -111,7 +111,7 @@ with a shutter sound), and carry on as a flat silhouette.
 | tipografia, UI legível, timing editável em segundos | DOM/canvas (`render_dom.mjs`) |
 | 3D simples, parallax e espessura, com revisão rápida | Three.js (`render.mjs --gpu`) |
 | **geometria, articulação, material, luz, reflexo, oclusão ou sombra de contato** | **Blender/Cycles** |
-| 3D com texto e UI por cima | **híbrido**: PNG do Blender + camada HTML com `renderAt` carregando o quadro (ver o projeto de Natal na pasta `projetos/`) |
+| 3D com texto e UI por cima | **híbrido**: PNG do Blender + camada HTML com `renderAt` carregando o quadro |
 
 ## Modelagem e rig
 - **Escala real** (metros) e proporções do aparelho de referência. Defina espessura, bevel (raio coerente com o tamanho), normais (smooth + Weighted Normal), UV nas telas e eixos locais.
@@ -145,7 +145,9 @@ with a shutter sound), and carry on as a flat silhouette.
 - Antes do render completo, meça o custo em 3–4 quadros representativos (close, plano aberto, vidro).
 - Para retomar um render, o kit pula os PNG que já existem. Antes de compor, confira a integridade: contagem de arquivos, tamanho maior que zero e se abrem.
 
-## Caso de regressão — notebook do filme de Natal
+## Caso de regressão — notebook de um filme festivo
+De onde vem o modelo: `references/acervo.md` § Aparelho protagonista (`acervo.py aparelho notebook`: acervo local primeiro, logo retirado,
+fonte externa só grátis e licenciada; pago espera autorização). Modelar do zero é o último recurso, e precisa ser dito ao usuário.
 Aplique a todo aparelho articulado:
 1. Teclado e trackpad são filhos da base e não sobem no "explodido".
 2. A tampa gira no `Empty` da dobradiça traseira.

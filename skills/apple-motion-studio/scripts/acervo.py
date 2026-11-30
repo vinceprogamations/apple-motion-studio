@@ -6,6 +6,7 @@
 #   python acervo.py pergunta [--dir <pasta>]      # a pergunta pronta para o usuário (com tamanho e licenças)
 #   python acervo.py baixar   [--dir <pasta>] --sim "<palavras do usuário ou do pedido 'faça tudo'>" [--partes polyhaven,hdris,materiais,telas]
 #   python acervo.py chrome                        # itens que só saem pelo navegador (Sketchfab com login, molduras e UI Kit da Apple)
+#   python acervo.py aparelho <notebook|celular|relogio|tablet|fone> [--dir <pasta>]   # aparelho protagonista: modelo local (exit 0) ou roteiro de busca (exit 3)
 # Pasta padrão: <projeto>/referencias/recursos-3d-e-telas (o projeto é a pasta atual ou a raiz git dela).
 import argparse, datetime, hashlib, json, os, subprocess, sys, time, urllib.request, zipfile
 
@@ -40,7 +41,16 @@ def raiz():
     try: return subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True, stderr=subprocess.DEVNULL).strip()
     except Exception: return os.getcwd()
 
-def pasta(a): return os.path.abspath(a.dir or os.path.join(raiz(), 'referencias', 'recursos-3d-e-telas'))
+def pasta(a):
+    if a.dir: return os.path.abspath(a.dir)
+    p = os.path.join(raiz(), 'referencias', 'recursos-3d-e-telas')
+    if not os.path.isdir(p):   # num worktree git o acervo (fora do git) mora no checkout principal
+        try:
+            comum = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True, stderr=subprocess.DEVNULL).strip()
+            alt = os.path.join(os.path.dirname(comum), 'referencias', 'recursos-3d-e-telas')
+            if os.path.isdir(alt): p = alt
+        except Exception: pass
+    return os.path.abspath(p)
 
 def contar(d, sub):
     p = os.path.join(d, sub)
@@ -104,10 +114,48 @@ def baixar(d, partes, reg):
                 salvar(f'{base}/{tam}bb.png', os.path.join(d, 'telas-padrao', 'app-store', nome, f'{nome}-{i:02d}.png'))
             reg.append({'id': nome, 'fonte': r[0].get('trackViewUrl', '').split('?')[0], 'licenca': 'das empresas: só referência de layout'}); print('ok', nome, flush=True)
 
+TIPOS = {'notebook': ('macbook', 'laptop', 'notebook'), 'celular': ('iphone', 'phone', 'celular', 'smartphone'),
+         'relogio': ('watch', 'relogio'), 'tablet': ('ipad', 'tablet'), 'fone': ('airpods', 'earbud', 'fone', 'headphone')}
+MARCA = ('logo', 'apple', 'brand', 'emblem', 'badge')   # texturas/materiais que carregam símbolo ou inscrição de marca
+
+def aparelho(d, tipo):
+    """Aparelho protagonista: modelo do acervo local primeiro (exit 0), senão o roteiro para buscar um de fora (exit 3)."""
+    chaves = TIPOS.get(tipo, (tipo,)); base = os.path.join(d, 'modelos-3d'); achados = []
+    for root, dirs, files in os.walk(base) if os.path.isdir(base) else []:
+        nome = os.path.basename(root).lower()
+        if any(k in nome for k in chaves) and any(f.endswith(('.gltf', '.glb', '.blend', '.fbx', '.obj')) for f in files):
+            marcas = []
+            for r2, _, f2 in os.walk(root):
+                marcas += [os.path.relpath(os.path.join(r2, f), root) for f in f2 if any(m in f.lower() for m in MARCA) and f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))]
+            for g in [f for f in files if f.endswith('.gltf')]:
+                try: marcas += [f'material "{m.get("name")}"' for m in json.load(open(os.path.join(root, g), encoding='utf8')).get('materials', []) if any(k in (m.get('name') or '').lower() for k in MARCA)]
+                except Exception: pass
+            achados.append((root, os.path.exists(os.path.join(root, 'license.txt')), sorted(set(marcas))))
+    forma = {'notebook': 'proporção e silhueta de MacBook, tampa limpa', 'celular': 'proporção de iPhone, traseira limpa',
+             'relogio': 'proporção de Apple Watch, sem inscrições', 'tablet': 'proporção de iPad, traseira limpa'}.get(tipo, 'forma do aparelho de referência')
+    if achados:
+        print(f'acervo local tem {len(achados)} modelo(s) de {tipo} — use antes de modelar do zero ({forma}):')
+        for root, lic, marcas in achados:
+            print(f'  - {root}  licença: {"license.txt" if lic else "SEM license.txt — confira antes de usar"}')
+            if marcas: print('    retire a marca (textura/material neutro, sem vestígio visível): ' + ', '.join(marcas))
+        print('Um modelo de marca real não é descartado: o que sai é o símbolo e toda inscrição. Depois, prévia no enquadramento real: '
+              'dobradiça/articulação, ligação do teclado com a base, folga ao fechar, materiais e acabamento (references/blender.md § caso de regressão). '
+              'CC-BY → CREDITOS.txt do filme.')
+        return 0
+    print(f'acervo local sem modelo adequado de {tipo} ({base}).')
+    print('1. Procure um modelo de qualidade em fonte confiável (Sketchfab, Poly Haven, fabricante) com licença que permita uso comercial e ADAPTAÇÃO.')
+    print('2. Grátis e adequado → baixe pelo navegador (um arquivo), registre origem, autor e licença em acervo.json e no CREDITOS.txt.')
+    print('3. Pago → informe o valor e a licença ao usuário e espere a autorização; não compre nem crie conta sem o sim.')
+    print(f'4. Teste geometria, materiais e articulação numa prévia; retire símbolo e inscrições ({forma}).')
+    print('5. Só opções inadequadas → diga ao usuário o que faltou ANTES de trocar um aparelho protagonista por uma aproximação genérica.')
+    return 3
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('cmd', choices=['status', 'pergunta', 'baixar', 'chrome'])
+    ap = argparse.ArgumentParser(); ap.add_argument('cmd', choices=['status', 'pergunta', 'baixar', 'chrome', 'aparelho'])
+    ap.add_argument('tipo', nargs='?', default='notebook')
     ap.add_argument('--dir'); ap.add_argument('--sim'); ap.add_argument('--partes', default='polyhaven,hdris,materiais,telas'); a = ap.parse_args()
     d = pasta(a)
+    if a.cmd == 'aparelho': sys.exit(aparelho(d, a.tipo))
     if a.cmd == 'status': sys.exit(3 if status(d) else 0)
     if a.cmd == 'pergunta':
         falta = status(d) if os.path.isdir(d) else list(PARTES)

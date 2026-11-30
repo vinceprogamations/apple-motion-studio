@@ -1,5 +1,6 @@
 // An official logo split into its own pieces by scripts/split_logo.py (logo/pN.png + logo/parts.json):
-// faces, tiles and the accent piece (kind 'star'). Never redrawn, rotated or recoloured: pieces only move, scale and fade.
+// faces, tiles and the accent piece (kind 'star'). Never redrawn or rotated: pieces only move, scale and fade. Colour changes
+// only when the brand owner allows it, done BEFORE splitting with scripts/logo_cores.py (gradient map; shape and alpha intact).
 // Pattern: assemble piece by piece + tiles lift off at the start; tiles fly back and the accent flares on the drop at the end.
 const LOGO = { W: 0, H: 0, parts: null };
 async function loadLogo(dir = 'logo') { const j = await (await fetch(dir + '/parts.json')).json(); Object.assign(LOGO, { W: j.W, H: j.H, parts: j.parts, dir }); }

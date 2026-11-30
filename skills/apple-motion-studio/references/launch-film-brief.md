@@ -35,7 +35,7 @@ motion blur, cenas de 4,5–6,5 s, match cuts).
 | Página HTML por cena, `SCENE.frame(t)` puro, servidor HTTP local, headless Chrome a 2× | `anim(lt)` por cena + `sequence.html` + `scripts/render_dom.mjs` (CDP, servidor próprio) | feito |
 | HTML/CSS para UI, texto e vidro | `templates/dom/` (common/light/phone.css, anim.js, icons.js) | feito |
 | WebGL2 para 3D | `scripts/gl3d.js` (painéis 3D com DOF, fog, sheen) via `templates/film.html` | feito |
-| Rasterizador WebGL2 com malhas (slab arredondado, toro, esfera, torno), softboxes analíticos, clear-coat, iridescência, MSAA 4× | **não implementado** — gl3d só tem painéis planos; volume é fingido com fatias empilhadas (Vela) | lacuna: construir quando um filme pedir objeto 3D de verdade; alternativa: Blender (`blender.md`) |
+| Rasterizador WebGL2 com malhas (slab arredondado, toro, esfera, torno), softboxes analíticos, clear-coat, iridescência, MSAA 4× | **não implementado** — gl3d só tem painéis planos; volume é fingido com fatias empilhadas | lacuna: construir quando um filme pedir objeto 3D de verdade; alternativa: Blender (`blender.md`) |
 | Telas de celular como páginas HTML com `setT(t)` virando textura | no pipeline DOM a tela é HTML direto dentro do celular de CSS (sem textura) | equivalente |
 | Sombras de contato por gradiente radial | `.shadow` em common.css | feito |
 | Motion blur por amostras de obturador | canvas: sub-frames nas janelas `FAST` (film.html). DOM: não há (60 fps compensa) | parcial |

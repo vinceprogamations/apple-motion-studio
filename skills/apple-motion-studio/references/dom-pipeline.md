@@ -57,7 +57,8 @@ encontra o lado reto e foi reprovado.
 estrela). `buildLogo(host, largura)` recria o logo com `<img>` de cada peça; anime só posição/escala/opacidade/blur:
 montar peça a peça (faces deslizam, quadradinhos em cascata, estrela por último com brilho `drop-shadow`), soltar
 quadradinhos que voam (viram o próximo elemento), e no final eles voltam e a estrela estoura no drop. Nunca girar,
-distorcer ou recolorir um logo oficial (regra comum dos guias de marca).
+distorcer ou redesenhar um logo oficial; recolorir só quando o dono da marca autoriza (regra comum dos guias de marca), e
+então com `scripts/logo_cores.py` (mapa de gradiente pela luminância: forma, peças e alfa intactos) antes do `split_logo.py`.
 
 ## Sequência e cortes
 - Cenas de 4–6,5 s. `CUTS` com os inícios; cada cena recebe `lt = t − início`; anime a saída dos títulos ~0,5 s antes do corte.

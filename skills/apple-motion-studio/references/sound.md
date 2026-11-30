@@ -4,6 +4,48 @@ O som é planejado desde o storyboard (ritmo, perspectiva, contato, silêncio, v
 visual que o modo de delegação prevê — qualquer mudança na animação move as batidas. Quem decide o quê:
 `references/autonomia.md` (modos, escolha de música reproduzível, voz, revisão de timbre, QA da entrega).
 
+## Direção de som (três modos) — decidida no briefing, antes da trilha
+Quando o filme tem áudio e a escolha está aberta, pergunte **uma vez** (vem pronta no `briefing.py perguntas`, antes de "Que trilha?"):
+
+> **Que direção de som você quer para este filme?**
+> 1. **Claude decide** — escolho trilha, efeitos e mix de acordo com o briefing e entrego a melhor versão.
+> 2. **Direção sonora aprofundada** — exploro duas ideias de som para o trecho decisivo, comparo as duas com a imagem e desenvolvo a que funcionar melhor.
+> 3. **SFX APPLE (BETA)** — uso a pesquisa sobre clipes, Reels e lançamentos da Apple para criar uma direção de música e efeitos própria para a sua marca.
+
+Quem decide, sem reabrir: `python scripts/direcao_som.py estado <projeto> ["<pedido>"]` (exit 3 = pergunte; 0 = siga e leia as seções indicadas).
+- Já escolheu (no pedido ou na resposta, por número, nome ou descrição) → registre (`briefing.py registrar` ou `direcao_som.py escolher`) e siga.
+- Delegou tudo ou o som antes da pergunta → modo 1, salvo pedido expresso de outro modo. Reservou só uma decisão (ex.: a música, ou a
+  trilha que um terceiro aprova) → pergunte **apenas** o reservado; a direção segue em modo 1.
+- Retomada: a escolha salva vale; projeto anterior à pergunta segue em modo 1 com decisões e aprovações preservadas.
+- Pedido só de texto, QA/diagnóstico ou ajuste sem som → nenhum menu.
+- Os três modos mudam o trabalho editorial, nunca o modelo, o esforço global ou o QA: todos terminam em `mix.py` → `finish.py` →
+  `qa_audio.py deliver` → `qa_frames.py`/`promote` → crítica, com o registro do que foi medido, ouvido e avaliado.
+
+**Modo 1 — Claude decide.** O melhor fluxo atual, com decisões reais de direção (não só "um efeito por corte"); REAPER quando a cena pedir.
+**Modo 2 — aprofundada.** Escolha o trecho que pode elevar o filme e formule **duas hipóteses que mudem o que o público percebe**
+(ex.: a virada conduzida pela música × pelo som do produto). Compare só aquela região, com imagem e loudness igualado:
+`direcao_som.py trecho --video <prévia.mp4> --a <mixA.wav> --b <mixB.wav> --de <s> --ate <s> --out review/som-ab` (ou takes/regiões
+no REAPER, `references/reaper.md`). Decisão delegada → escolha você e guarde em uma frase:
+`direcao_som.py decisao <projeto> --trecho a-b --a "…" --b "…" --escolha A --motivo "…" [--trilha <faixa>]`. Uma trilha já aprovada
+vale nas duas hipóteses (o script recusa outra). Nunca renderize o filme inteiro para comparar dois segundos.
+**Modo 3 — SFX APPLE (BETA).** `references/sfx-apple-beta.md`, por seção: o caso do Caderno que serve ao briefing, "Música que resolve
+o briefing" no estágio 1b, "Gesto, timbre e repetição" nos SFX, "Escuta e entrega" na crítica. Crie uma paleta própria da marca
+(a identidade sonora é do cliente); inclui a trilha apesar do nome. Só assets com licença para o filme; composição e créditos pagos só a pedido.
+
+## Gesto antes de decoração
+- Procure o som da **matéria e do gesto** (o que encosta, desliza, trava, abre) antes de decorar cada corte. Pergunte o que se perde
+  se o efeito sair: sem resposta, deixe a música conduzir.
+- Avalie **timbre, ritmo, função e recorrência ao longo do filme**, não o arquivo isolado. Um pluck ou som eletrônico pode ser ótimo
+  numa cena; a mesma frase sonora em cada entrada cansa. Um motivo repetido vale quando faz parte da ideia (e isso fica escrito).
+- Sequência de cards/itens: muitas vezes a música conduz as entradas e o som destaca só **a escolha** do usuário. Para mais energia,
+  uma textura que se abre pelo movimento inteiro e assenta no fim, em vez de um evento por card.
+- Fontes limpas: ataque íntegro, cauda aproveitável, espaço acústico coerente, sem ruído/distorção involuntários. Converter fonte
+  degradada para WAV maior não recupera detalhe. Preserve o original e processe uma cópia.
+- **Escuta:** só chame de "ouvido" o que a ferramenta tornou audível. Sem escuta, escreva "medido, não ouvido" e exporte a região
+  (`direcao_som.py trecho`) para revisão humana sem travar o resto. Confira o arquivo codificado, mono e volume baixo quando pertinente.
+- **Locução (quando pedida):** por frase, destinatário, intenção, pausa e palavra de apoio. Evite a mesma curva de entusiasmo de
+  anúncio em todo roteiro; preserve consoantes, pausas e inteligibilidade.
+
 ## Direção sonora
 1. **Comece pelo momento que merece ser ouvido**: o instante em que o benefício fica evidente. Para cada trecho decisivo
    anote o primeiro plano sonoro, a camada que recua e o motivo de uma pausa. Se a fala diz o nome do produto, dê espaço ao
@@ -45,7 +87,7 @@ e [clawfu sound-design-film](https://github.com/guia-matthieu/clawfu-skills/blob
 | `sfx/synth-kit` | gerado por `synth_sfx.py` | próprio |
 | `music/product-launch/` | 3 faixas Pixabay (a referência do usuário inclusive) | Pixabay (comercial ok; checar Content ID) |
 | `music/fma-electronic/` | Koi-discovery (CC0), laser butterfly, Aldous Ichnite | ver `LICENCAS.txt` (CC BY exige crédito) |
-| `music/minimal-tech/` | Mixkit "Digital Clouds" (trilha do Nuvra) etc. | Mixkit License |
+| `music/minimal-tech/` | Mixkit "Digital Clouds" etc. | Mixkit License |
 | `elevenlabs/` | gerados no plano gratuito | **sem uso comercial** |
 
 Para mais Sonniss: o pacote GDC está online como zip grande; leia só os arquivos escolhidos por HTTP Range (índice do zip
@@ -60,10 +102,13 @@ Pergunta-guia: **"o que este objeto está tentando dizer?"** Se o som não respo
 | peso, escala | escuro, thump, sub 40–80 Hz, cauda longa | booms de trailer, bass drop, metal thud |
 | leveza, precisão | brilhante, ataque seco, HPF 150–300 Hz | interruptor, latch, key press, cartas |
 | vidro/cerâmica | muito brilhante, "ring" médio | glassy snap, shimmer de sino pequeno |
-| energia/luz | textura que cresce, filtrada | energy flow, arc power-up, magic light |
+| energia/luz | textura que cresce, filtrada (ar, sopro, abertura de filtro); "magia" tonal só se a ideia pedir | wind rush filtrado, energy flow, arc power-up |
 | movimento | whoosh **só quando algo se move** | wind rush, metal slow whoosh, sweep |
 
-Evite: dings e sinos óbvios, digitação, zumbidos contínuos, lasers/8-bit, o mesmo arquivo idêntico repetido (varie `pitch` 0,92–1,15 e ±1–2 dB).
+Evite: dings e sinos óbvios, digitação, zumbidos contínuos, lasers/8-bit, o mesmo arquivo idêntico repetido (varie `pitch` 0,92–1,15
+e ±1–2 dB **sem formar escada**: alturas em série ascendente com intervalos iguais viram a frase-fórmula de vídeo social, a menos que
+seja o motivo da ideia). Bibliotecas de "UI genérica" (twinkle, magic light, notificação, plucks felizes) só quando a cena for
+literalmente uma interface sonora; prefira o material e o gesto (ver "Gesto antes de decoração").
 
 ## Sincronia (25 fps, 1 frame = 40 ms)
 - **A trilha tem de estar na grade dos cortes.** Meça o andamento com `python scripts/batidas.py <trilha> --grade <período dos cortes>`,
@@ -96,16 +141,21 @@ Evite: dings e sinos óbvios, digitação, zumbidos contínuos, lasers/8-bit, o 
      beds; `end` para risers que acabam no reveal. `dur` corta caudas longas ou o riser no ponto da parada.
    - `lp`/`hp` para amaciar, `pitch` para variar repetições, `pan` para largura.
 3. `python scripts/mix.py cues.json "<Filme> - SFX.wav" --lib ../../audio-library/sonniss-gdc2026 --lib ../../audio-library/sfx --events events.json --len <TOTAL+0.4>`
-   — ele imprime o desvio de cada cue (tem que dar 0 ms; mais de 1 frame é bug).
+   — ele imprime o desvio de cada cue (tem que dar 0 ms; mais de 1 frame é bug) e os **AVISOS TIMBRE**: som que varre o tom
+   (riser/downer sintético, soa sci-fi/"nave") ou que soa mais de 3 s por baixo de tudo. Troque, corte com `dur` ou marque
+   `"timbre_ok": true` na cue se for intencional. Salve a saída (`> sound/mix.log`) para o kit de crítica.
 4. Trilha: ache o drop do arquivo (`python scripts/finish.py --probe --music <faixa> --probe-from <s>` imprime RMS a cada
    50 ms; o drop é o salto de ~−35 para ~−5 dB depois do silêncio) e escolha o evento do reveal no filme.
 5. `python scripts/finish.py --video "out/<Filme> - 1080p.mp4" --sfx "<Filme> - SFX.wav" --music <faixa> --music-drop <s> --film-drop <s> --out "out/<Filme> - FINAL 1080p.mp4"`
    - Corta a faixa para o drop cair no reveal, fade in 0,4 s / out 1,1 s, SFX +9 dB e música −8 dB (os ganhos que
-     funcionaram nos três filmes), `amix normalize=0`, loudnorm em 2 passadas para −14 LUFS / −1 dBTP, e junta com BT.709.
+     funcionaram nos três filmes; numa faixa mais baixa use `--music-db auto`, que mede a faixa e põe a música depois do drop
+     em ≈ −13 dBFS antes do loudnorm, `scripts/lib/nivel.py`), `amix normalize=0`, loudnorm em 2 passadas para −14 LUFS / −1 dBTP, e junta com BT.709.
    - Se o filme precisa de mais energia depois do drop do que a faixa dá: `--bpm 110 --repeat 1 3` repete os compassos
      1–3 depois do drop com crossfade de 15 ms (edição sempre em limite de compasso, nunca time-stretch).
    - Confira a linha "RMS around the drop": silêncio (≈ −25 a −35 dB) logo antes e salto (≈ −7 dB) no frame do reveal.
 6. Mande o MP4 e peça para ele **ouvir**: você não escuta a mix.
+7. Ajuste fino (vale antes do drop, deslocar cue em quadros, sessão que o usuário abre à mão): REAPER por script,
+   `references/reaper.md`. Finalize o WAV do REAPER com `finish.py --mix <wav>` (sem recombinar camadas).
 
 ## Hierarquia da mix (sem voz)
 Música = cama; hit do reveal +3 a +6 dB acima da música naquele instante; SFX de material −6 a −12 dB abaixo do hit;
@@ -126,12 +176,19 @@ Nunca use as faixas reais dos comerciais da Apple (licenciadas; Instagram/YouTub
 2. Baixe pelo **Chrome do usuário** (logado; "downloads múltiplos" liberado para o Pixabay): na página da faixa, clique o botão "Free download" e **espere ~6 s antes de navegar**, senão o download é cancelado. O navegador embutido do app não baixa do Pixabay (fica em "Downloading..."). Poucos arquivos, nunca em massa por script.
 3. Mova de `Downloads` para `audio-library/music/<estilo>/` (o projeto já tem `apple-style/` com 6 faixas) e registre em `LICENCAS.txt` com a nota de Content ID.
 4. `python scripts/music_scan.py audio-library/music/apple-style` ranqueia por punch (transientes/s), grave e drops sem ouvir. Só o punch engana (a escolhida, "Slow Dreams", deu 1,7/s): pads "de igreja" = punch baixo E volume chapado sem drops; boas opções têm grave forte (> 0,8) e quedas seguidas de drops que caem num reveal.
-5. **Modo autônomo**: escolha pelo `music_pick.py` (autorização → encaixe) e registre o motivo em uma frase. **Música
+5. **Perfil antes de oferecer**: `python scripts/perfil_trilha.py <faixa> [--bpm B --drop D --filme-drop F --len L]` dá o veredito
+   (harmônica / neutra / dura-ruidosa; exit 3 = não ofereça sem dizer), os trechos de ruído contínuo (riser, "som de nave") e,
+   com a grade, os trechos de N compassos que servem antes do drop do filme, com a linha `musica_trechos` pronta para o REAPER.
+   Se o trecho original antes do drop vier com AVISO, use a emenda (`references/reaper.md`). `trilhas.py livre` sem arquivo
+   lista o que ainda está livre no acervo.
+6. **Modo autônomo**: escreva antes uma **hipótese audível** ("a faixa segura a tensão até a confirmação e abre quando a agenda
+   muda"), use o `music_pick.py` para filtrar autorização e encaixe e escolha entre os aptos pelo **caráter** que a hipótese pede —
+   o placar de drop sozinho escolheu um "tech minimal" genérico no Lume. Registre o motivo em uma frase. **Música
    reservada ao usuário**: `music_pick.py --ab` (recomendação + alternativa no mesmo trecho, loudness comparável) e só essa
    pergunta. Sem escuta disponível, declare "medido, não ouvido".
 
 ## Música nova
 - BPM que cai em frames inteiros a 25 fps: 125 (12 f), 100 (15 f), 150 (10 f). 120 BPM = 12,5 f, evite se tiver animação no tempo.
-- Cortes em downbeats; silêncio antes do drop de 1–2 batidas (480–960 ms a 125 BPM; o Nuvra usou ~0,5 s).
+- Cortes em downbeats; silêncio antes do drop de 1–2 batidas (480–960 ms a 125 BPM; um filme aprovado usou ~0,5 s).
 - Suno/ElevenLabs Music só se ele pedir e com estimativa de créditos; licença comercial exige plano pago.
 - Créditos CC BY vão em `<filme>-ad/CREDITOS.txt`; licenças novas em `audio-library/LICENCAS.txt`.

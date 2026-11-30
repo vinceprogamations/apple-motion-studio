@@ -2,7 +2,7 @@
 
 O usuário pediu "mais liquid glass onde possível". Vidro de verdade não é um retângulo cinza translúcido: ele mostra o
 **fundo atrás dele borrado, saturado e levemente ampliado** (lente), tem uma borda que refrata a luz e um especular no
-topo. Tudo abaixo já está implementado em `templates/film.html` (vindo do Vela).
+topo. Tudo abaixo já está implementado em `templates/film.html` (vindo de um filme anterior).
 
 ## As três camadas
 1. **Fundo refratado (`glassUnder` no 3D, `chip2D`/`glassBackdrop` no 2D).** O fundo é pintado num canvas pequeno

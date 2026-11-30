@@ -44,7 +44,7 @@ Tutoriais (Thomas Lundström, Rourke, Felipe Borges) entram quando a técnica re
 diferença entre **tutorial consultado**, **integração testada** e **resultado produzido**.
 
 ## Imagens novas pelo Chrome (ChatGPT Images / Gemini)
-1. **Comece pelas vagas.** Liste cada vaga: cena, papel, enquadramento e maior zoom. Resolva o que der com assets aprovados, capturas autorizadas ou UI em código (`telas.html` do Natal, `ui.js` do Pedido). Gere só o que faltar.
+1. **Comece pelas vagas.** Liste cada vaga: cena, papel, enquadramento e maior zoom. Resolva o que der com assets aprovados, capturas autorizadas ou UI em código. Gere só o que faltar.
 2. **Controle o Chrome com o Claude in Chrome** (`claude --chrome` ou `/chrome`, conforme a conexão) e execute o fluxo até **baixar e verificar** o arquivo. Se o Chrome, o login ou a cota bloquear uma vaga, diga qual ação o usuário precisa fazer e avance nas outras.
 3. **Escolha o modo.** Se estiver em aberto, pergunte. Com tudo delegado, use o terceiro.
    - **ChatGPT gera tudo:** eu gero e seleciono. O Gemini entra como apoio quando trouxer uma alternativa útil.
@@ -65,7 +65,7 @@ diferença entre **tutorial consultado**, **integração testada** e **resultado
 
 Fontes: https://code.claude.com/docs/en/chrome · https://help.openai.com/en/articles/11084440-images-in-chatgpt · https://support.google.com/gemini/answer/14286560
 
-**Baixar cada imagem logo que ela sai** (lição do filme Raiz, 28/11/2026): depois de 2–3 downloads automáticos seguidos, o Chrome passa
+**Baixar cada imagem logo que ela sai** (lição de um filme de 28/11/2026): depois de 2–3 downloads automáticos seguidos, o Chrome passa
 a bloquear "downloads múltiplos" no chatgpt.com sem avisar, e a imagem não chega à pasta Downloads (o botão "Baixar" do visualizador
 também falha). Por isso: gere → baixe → confira o arquivo em Downloads → só então gere a próxima. Se travar, peça ao usuário para
 liberar downloads múltiplos para o site (ícone na barra de endereço) — não tente contornar enviando a imagem para um servidor local

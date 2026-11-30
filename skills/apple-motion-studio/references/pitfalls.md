@@ -37,7 +37,7 @@
 |---|---|---|
 | Recorte do canvas (`destination-out`) não apaga nada | `fillStyle` ainda era um gradiente transparente de antes | `ctx.fillStyle = '#000'` explícito antes de recortar |
 | Logo/dial mostra "-1,0" | número negativo antes da batida | passe `null` quando o valor for < 0 e não desenhe |
-| Objeto dá um pulo na troca 2D → 3D | o painel 3D não tem o mesmo tamanho projetado | ajuste a escala no frame da troca (Vela: `sc × 1,05`) e confira com stills dos dois lados |
+| Objeto dá um pulo na troca 2D → 3D | o painel 3D não tem o mesmo tamanho projetado | ajuste a escala no frame da troca (ex.: `sc × 1,05`) e confira com stills dos dois lados |
 | Headline some na troca 2D → 3D | desenhada só num dos ramos | desenhe o texto nos dois ramos (ou depois deles) |
 | Chips sobre a headline (9:16) | layout do 16:9 copiado | mova os chips para baixo do painel |
 | Boom/riser entra fora do tempo (0,6–3 s) | o pico do arquivo vem tarde ou o riser tem cauda | `align: start` no boom, `dur` cortando o riser na parada; confira o RMS |

@@ -39,6 +39,8 @@ Templates: `templates/storyboard-board.html` (grade 3 colunas) e `templates/stor
 - Cada plano diz **como vira o próximo** (morph de forma, máscara pelo furo, mergulho na tela, vidro que materializa,
   dot-dissolve da marca, giro de borda). Nunca dissolve cruzado.
 - Marque também a **batida de som-âncora** de cada plano (toque, pouso, riser, drop). O drop da música cai no reveal principal (≈ 55–65 % do filme).
+- **Papel do som na virada:** nomeie o que o espectador passa a ouvir ali (a música abre, o ruído some, o objeto fala sozinho). A edição
+  dos efeitos fica para a animação pronta, com os quadros de contato definidos (`references/sound.md` § Gesto antes de decoração).
 - Tipos de produto diferentes têm que PARECER diferentes: num leque "cada negócio", mostre um sistema (dashboard claro), uma landing page (foto grande + CTA) e uma loja (grade de produtos com preço). Perfis sempre com foto de pessoa.
 - Densidade: planeje 1 foco + 2 secundários por plano e não repita o mesmo layout/elemento em dois planos, salvo quando a repetição é o motivo (ex.: sobrecarga proposital).
 

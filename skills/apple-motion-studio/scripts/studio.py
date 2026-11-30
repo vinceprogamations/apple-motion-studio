@@ -11,6 +11,7 @@
 #   python scripts/studio.py state third <projeto> <etapa> <quem>   etapa que exige aprovação de terceiro
 #   python scripts/studio.py state master <projeto> <mp4> [previa]  ·  state next <projeto> ["<próxima operação>"]  ·  state show <projeto>
 #   python scripts/studio.py state present <projeto> <asset-id> <arquivo>   asset obrigatório recebido (libera o master)
+#   --curto (qualquer operação de state): resumo para o agente: modo, etapa atual, aprovações com evidência, PENDENTE, master; pedido completo fica em studio-state.json
 # Status words: disponível e testado · disponível, não testado · ausente · incompatível · opcional · bloqueante · requer autorização
 import sys, os, json, platform, shutil, subprocess, importlib, re, hashlib, datetime, glob
 HERE = os.path.dirname(os.path.abspath(__file__)); SKILL = os.path.dirname(HERE)
@@ -102,6 +103,9 @@ def doctor(deep=False, save=None):
 def promote(render, master, extra):
     """Promote a render to master only after frame QA passes (with the timeline written next to the render)."""
     tl = re.sub(r'\.mp4$', '', render, flags=re.I) + '.timeline.json'
+    if not os.path.exists(tl):   # MP4 com som feito por finish.py antigo: usa a timeline do render sem som ("<nome> (sem som)")
+        alt = re.sub(r'\.mp4$', '', render, flags=re.I) + ' (sem som).timeline.json'
+        if os.path.exists(alt): tl = alt; print('timeline do render sem som:', alt)
     cmd = [sys.executable, os.path.join(HERE, 'qa_frames.py'), render] + (['--timeline', tl] if os.path.exists(tl) else []) + extra
     r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf8'); print(r.stdout + r.stderr)
     if r.returncode: print('NÃO PROMOVIDO: o QA de quadros encontrou problemas (corrija ou declare a intenção na timeline).'); return 1
@@ -111,7 +115,8 @@ def promote(render, master, extra):
     shutil.copy2(render, master)
     json.dump({'promoted': datetime.datetime.now().isoformat(timespec='seconds'), 'from': render, 'qa': 'ok', 'timeline': tl if os.path.exists(tl) else None,
                'sha256': hashlib.sha256(open(master, 'rb').read()).hexdigest()}, open(re.sub(r'\.mp4$', '', master, flags=re.I) + '.promote.json', 'w'), indent=1)
-    print('PROMOVIDO:', master); return 0
+    print('PROMOVIDO:', master)
+    return 0
 
 if __name__ == '__main__':
     a = sys.argv[1:]
@@ -120,8 +125,10 @@ if __name__ == '__main__':
     if a[0] == 'promote': sys.exit(promote(a[1], a[2], a[3:]))
     if a[0] == 'state':
         from lib import delegation as D
+        curto = '--curto' in a; a = [x for x in a if x != '--curto']   # --curto: só o que orienta a próxima ação (mesmas decisões e exit codes)
         op, proj = a[1], a[2]
-        if op == 'init': st = D.init(proj, a[3]); print(D.summary(st)); sys.exit(0)
+        S = (lambda st: D.summary_curta(st, proj)) if curto else D.summary
+        if op == 'init': st = D.init(proj, a[3]); print(S(st)); sys.exit(0)
         st = D.load(proj)
         if op == 'gate':
             v, m = D.gate(st, a[3]); print(f'{v}: {m}'); sys.exit({'seguir': 0, 'perguntar': 3, 'previa': 4}[v])
@@ -129,17 +136,17 @@ if __name__ == '__main__':
             ok, m = D.decide(st, a[3], a[4], a[5] if len(a) > 5 else '')
             if not ok: print('PERGUNTE AO USUÁRIO (só isto): ' + m); sys.exit(3)
             D.save(proj, st); print(f'{a[3]}: {a[4]} ({m})'); sys.exit(0)
-        if op == 'approve': D.approve(st, a[3], a[4], a[a.index('--by') + 1] if '--by' in a else 'usuario'); D.save(proj, st); print(D.summary(st)); sys.exit(0)
-        if op == 'third': D.require_third(st, a[3], a[4]); D.save(proj, st); print(D.summary(st)); sys.exit(0)
+        if op == 'approve': D.approve(st, a[3], a[4], a[a.index('--by') + 1] if '--by' in a else 'usuario'); D.save(proj, st); print(S(st)); sys.exit(0)
+        if op == 'third': D.require_third(st, a[3], a[4]); D.save(proj, st); print(S(st)); sys.exit(0)
         if op == 'present':
             for r in st['requires']:
                 if r['id'] == a[3]: r['present'] = a[4]
-            D.save(proj, st); print(D.summary(st)); sys.exit(0)
-        if op == 'master': D.set_master(st, a[3], a[4] if len(a) > 4 else 'master'); D.save(proj, st); print(D.summary(st)); sys.exit(0)
+            D.save(proj, st); print(S(st)); sys.exit(0)
+        if op == 'master': D.set_master(st, a[3], a[4] if len(a) > 4 else 'master'); D.save(proj, st); print(S(st)); sys.exit(0)
         if op == 'next':
             if len(a) > 3: st['next'] = a[3]; D.save(proj, st)
-            print(D.summary(st)); sys.exit(0)
-        if op == 'show': print(D.summary(st)); sys.exit(0)
+            print(S(st)); sys.exit(0)
+        if op == 'show': print(S(st)); sys.exit(0)
         sys.exit('state: operação desconhecida ' + op)
     if a[0] == 'public':
         from lib import public; sys.exit(public.build(os.path.abspath(a[1]), os.path.abspath(a[a.index('--repo-template') + 1]) if '--repo-template' in a else None))

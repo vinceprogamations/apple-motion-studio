@@ -16,6 +16,9 @@
 //   --ready-timeout 60  seconds to wait for window.ready before failing
 //   --allow-errors      do not fail on page errors / failed requests (exploration only)
 //   --replace           allow overwriting an existing output (default: refuse; write a new version, promote with studio.py promote)
+//   --jobs N            render em paralelo: N abas do Chrome, cada uma num trecho contínuo do filme, codificado à parte e emendado
+//                       sem recodificar (padrão: 4, ou metade dos núcleos se for menos; --jobs 1 = uma aba). Medido: 1,9× mais rápido com 4 abas. O quadro é o mesmo da renderização
+//                       sequencial porque a página é função do tempo; trechos contínuos mantêm a filmagem decodificando em ordem.
 //   node render_dom.mjs layout <page.html> <outDir> [--times a,b,c]   composition QA by sampling (no video): at each instant reads
 //        every element marked data-qa="<papel>" (headline, legenda, prova, cta…) in the page and its iframes, flags collisions
 //        between different roles and required roles that vanish (data-qa-required="1" always, or "a-b" = must be visible in that window); compares the same frame reached by direct seek and by sequential
@@ -30,7 +33,7 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, renameSync, unlinkSync, createReadStream } from 'node:fs';
 import { resolve, dirname, relative, extname, join, sep } from 'node:path';
 import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
+import { tmpdir, cpus } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { findTool } from './lib/tools.mjs';
 
@@ -38,6 +41,8 @@ const argv = process.argv.slice(2), flag = n => { const i = argv.indexOf(n); if 
 const bool = n => { const i = argv.indexOf(n); if (i < 0) return false; argv.splice(i, 1); return true; };
 const FPS = +(flag('--fps') || 60), ROOT0 = flag('--root'), FROM = +(flag('--from') || 0), TO = flag('--to'), W = +(flag('--w') || 1080), H = +(flag('--h') || 1920);
 const BLUR = Math.max(1, Math.round(+(flag('--blur') || 1))), SHUTTER = 0.5;
+const JOBS0 = flag('--jobs');
+const JOBS = Math.max(1, Math.round(+(JOBS0 || Math.min(4, Math.max(1, Math.floor(cpus().length / 2))))));   // medido (16 threads, RTX 3050): 1 aba 83 s · 4 abas 43 s · 8 e 12 abas 44 s (a GPU satura)
 const LEGACY = flag('--legacy'), flagTimes = flag('--times'), REPLACE = bool('--replace'), SCALE = +(flag('--scale') || 1), PNG = bool('--png'), MANIFEST0 = flag('--manifest'), READY_S = +(flag('--ready-timeout') || 60), ALLOW_ERR = bool('--allow-errors');
 const [mode, pageArg, out, ...rest] = argv;
 const GATE = flag('--gate') || (['video', 'check'].includes(mode) ? 'strict' : 'warn');
@@ -61,33 +66,60 @@ const server = createServer((req, res) => { const p = join(ROOT, decodeURICompon
   res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': size }); createReadStream(p).pipe(res); });
 await new Promise(r => server.listen(0, '127.0.0.1', r)); const HTTP = `http://127.0.0.1:${server.address().port}`;
 const port = 9300 + (process.pid % 600), prof = join(tmpdir(), `dom-chrome-${port}`);
-const chrome = spawn(CHROME, ['--headless=new', '--hide-scrollbars', '--enable-gpu', '--force-color-profile=srgb', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--hide-scrollbars', '--enable-gpu', '--force-color-profile=srgb',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',   // várias abas renderizam ao mesmo tempo (--jobs)
+  `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
 let tg; for (let i = 0; i < 160 && !tg; i++) { try { tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); } catch { await wait(250); } }
 if (!tg) { console.error('FAILED: Chrome não iniciou'); process.exit(1); }
-const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let mid = 0; const pend = new Map();
-// ---------------------------------------------------------------- page error capture (exceptions, console errors, failed requests)
-const pageErrors = []; const reqUrl = new Map();
-ws.onmessage = e => { const m = JSON.parse(e.data);
-  if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); return; }
-  const p = m.params || {};
-  if (m.method === 'Runtime.exceptionThrown') pageErrors.push('exceção: ' + (p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || '').split('\n')[0]);
-  else if (m.method === 'Runtime.consoleAPICalled' && p.type === 'error') pageErrors.push('console.error: ' + (p.args || []).map(a => a.value ?? a.description ?? '').join(' ').slice(0, 300));
-  else if (m.method === 'Log.entryAdded' && p.entry?.level === 'error' && !/Failed to load resource/.test(p.entry.text)) pageErrors.push('log: ' + p.entry.text.slice(0, 300));
-  else if (m.method === 'Network.requestWillBeSent') reqUrl.set(p.requestId, p.request.url);
-  else if (m.method === 'Network.responseReceived' && p.response.status >= 400 && !/\/favicon\.ico$/.test(p.response.url)) pageErrors.push(`HTTP ${p.response.status}: ${p.response.url.replace(HTTP, '')}`);
-  else if (m.method === 'Network.loadingFailed' && !p.canceled) pageErrors.push(`rede falhou (${p.errorText}): ${(reqUrl.get(p.requestId) || '').replace(HTTP, '')}`);
-};
-const send = (method, params = {}) => new Promise(r => { const i = ++mid; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true });
-  if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description?.split('\n')[0] || m.result.exceptionDetails.text); return m.result.result.value; };
+// ---------------------------------------------------------------- one CDP connection per tab; page errors (exceptions, console errors, failed requests) per tab
+const connect = wsUrl => new Promise((ok, no) => {
+  const ws = new WebSocket(wsUrl), pend = new Map(), errors = [], reqUrl = new Map(); let mid = 0;
+  ws.onmessage = e => { const m = JSON.parse(e.data);
+    if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); return; }
+    const p = m.params || {};
+    if (m.method === 'Runtime.exceptionThrown') errors.push('exceção: ' + (p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || '').split('\n')[0]);
+    else if (m.method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push('console.error: ' + (p.args || []).map(a => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+    else if (m.method === 'Log.entryAdded' && p.entry?.level === 'error' && !/Failed to load resource/.test(p.entry.text)) errors.push('log: ' + p.entry.text.slice(0, 300));
+    else if (m.method === 'Network.requestWillBeSent') reqUrl.set(p.requestId, p.request.url);
+    else if (m.method === 'Network.responseReceived' && p.response.status >= 400 && !/\/favicon\.ico$/.test(p.response.url)) errors.push(`HTTP ${p.response.status}: ${p.response.url.replace(HTTP, '')}`);
+    else if (m.method === 'Network.loadingFailed' && !p.canceled) errors.push(`rede falhou (${p.errorText}): ${(reqUrl.get(p.requestId) || '').replace(HTTP, '')}`);
+  };
+  ws.onerror = () => no(new Error('aba do Chrome não conectou'));
+  const send = (method, params = {}) => new Promise(r => { const i = ++mid; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true });
+    if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description?.split('\n')[0] || m.result.exceptionDetails.text); return m.result.result.value; };
+  const shot = async () => (await send('Page.captureScreenshot', PNG ? { format: 'png', clip: { x: 0, y: 0, width: W, height: H, scale: 1 } } : { format: 'jpeg', quality: 95, clip: { x: 0, y: 0, width: W, height: H, scale: 1 } })).result.data;
+  const frame = async t => { await ev(`(async () => { await renderAt(${t}); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return 1; })()`); return Buffer.from(await shot(), 'base64'); };
+  ws.onopen = () => ok({ ws, send, ev, shot, frame, errors });
+});
+const C0 = await connect(tg.webSocketDebuggerUrl), { send, ev, shot } = C0, pageErrors = C0.errors, abas = [C0];
+// cada aba extra numa JANELA própria: abas de fundo na mesma janela não recebem requestAnimationFrame e o quadro nunca termina
+// (medido: com /json/new só a última aba andava)
+let B0 = null;
+const novaAba = async () => {
+  if (!B0) B0 = await connect((await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
+  const r = await B0.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: W, height: H });
+  const c = await connect(`ws://127.0.0.1:${port}/devtools/page/${r.result.targetId}`); abas.push(c); return c; };
+// loads the page in a tab and waits for the contract (renderAt + ready); throws with the reason
+async function carregar(C) {
+  await C.send('Runtime.enable'); await C.send('Log.enable'); await C.send('Network.enable'); await C.send('Page.enable');
+  await C.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
+  await C.send('Page.navigate', { url: `${HTTP}/${rel}?t=0` });
+  let has = false; for (let i = 0; i < 100 && !has; i++) { await wait(200); has = await C.ev('typeof window.renderAt === "function" && !!window.ready').catch(() => false); }
+  if (!has) throw new Error('a página não expôs window.renderAt e window.ready (contrato)');
+  const r = await Promise.race([C.ev('Promise.resolve(window.ready).then(() => "ok", e => "REJECT:" + (e && e.message || e))'), wait(READY_S * 1000).then(() => 'TIMEOUT')]);
+  const errs = () => C.errors.length ? ':\n  - ' + [...new Set(C.errors)].join('\n  - ') : '';
+  if (r === 'TIMEOUT') throw new Error(`window.ready não resolveu em ${READY_S} s` + errs());
+  if (r.startsWith('REJECT:')) throw new Error('composição não ficou pronta: ' + r.slice(7) + errs());
+  if (C.errors.length && !ALLOW_ERR) throw new Error('erros na página (carregamento)' + errs());
+}
 const reportPath = mode === 'video' ? resolve(out).replace(/\.mp4$/i, '') + '.report.json' : mode === 'stills' ? join(resolve(out), 'report.json') : null;
 const done = c => { report.status = c === 0 ? 'ok' : 'failed'; report.finished = new Date().toISOString(); report.errors.push(...pageErrors.filter(x => !report.errors.includes(x)));
   if (reportPath) { mkdirSync(dirname(reportPath), { recursive: true }); writeFileSync(reportPath, JSON.stringify(report, null, 1)); }
-  try { ws.close(); } catch {} chrome.kill(); server.close(); process.exit(c); };
+  for (const a of abas) try { a.ws.close(); } catch {} chrome.kill(); server.close(); process.exit(c); };
 const fail = (msg) => { console.error('FAILED: ' + msg); report.errors.push(msg);
   if (mode === 'video' && existsSync(resolve(out))) console.error(`master anterior preservado: ${out}`); done(1); };
 const checkPageErrors = (where) => { if (pageErrors.length && !ALLOW_ERR) fail(`erros na página (${where}):\n  - ` + [...new Set(pageErrors)].join('\n  - ')); };
-const shot = async () => (await send('Page.captureScreenshot', PNG ? { format: 'png', clip: { x: 0, y: 0, width: W, height: H, scale: 1 } } : { format: 'jpeg', quality: 95, clip: { x: 0, y: 0, width: W, height: H, scale: 1 } })).result.data;
 let stage = 'início';   // where we are, prefixed to any failure message
 const sha256 = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 
@@ -168,19 +200,11 @@ async function assetGate() {
 
 try {
   stage = 'carregamento';
-  await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
-  await send('Page.navigate', { url: `${HTTP}/${rel}?t=0` });
-  let has = false; for (let i = 0; i < 100 && !has; i++) { await wait(200); has = await ev('typeof window.renderAt === "function" && !!window.ready').catch(() => false); }
-  if (!has) fail('a página não expôs window.renderAt e window.ready (contrato)');
-  const r = await Promise.race([ev('Promise.resolve(window.ready).then(() => "ok", e => "REJECT:" + (e && e.message || e))'), wait(READY_S * 1000).then(() => 'TIMEOUT')]);
-  if (r === 'TIMEOUT') fail(`window.ready não resolveu em ${READY_S} s` + (pageErrors.length ? ':\n  - ' + [...new Set(pageErrors)].join('\n  - ') : ''));
-  if (r.startsWith('REJECT:')) fail('composição não ficou pronta: ' + r.slice(7) + (pageErrors.length ? '\n  - ' + [...new Set(pageErrors)].join('\n  - ') : ''));
-  checkPageErrors('carregamento');
+  await carregar(C0);
   stage = 'eventos/portão';
   if (mode === 'timeline') { const tl = await ev('JSON.stringify(Object.assign({ fps: ' + FPS + ' }, window.TIMELINE || { total: window.TOTAL, scenes: [{ id: "s1", start: 0, end: window.TOTAL }], intentional: [] }))'); writeFileSync(out, tl); console.log('timeline ->', out); done(0); }
   if (mode === 'events') { writeFileSync(out, await ev('JSON.stringify(window.EVENTS || [])')); console.log('events ->', out); done(0); }
-  const frame = async t => { await ev(`(async () => { await renderAt(${t}); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return 1; })()`); return Buffer.from(await shot(), 'base64'); };
+  const frame = C0.frame;
   if (mode === 'layout') {
     stage = 'QA de composição'; mkdirSync(out, { recursive: true });
     const TIMES = flagTimes ? flagTimes.split(',').filter(Boolean).map(Number) : JSON.parse(await ev(`JSON.stringify((() => { const T = window.TIMELINE || {}, out = [], f = 1 / ${FPS};
@@ -219,7 +243,10 @@ try {
   }
   await assetGate();
   if (mode === 'check') { console.log('check ok'); done(0); }
-  if (mode === 'stills') { mkdirSync(out, { recursive: true }); for (const t of rest.map(Number)) writeFileSync(join(out, `${t.toFixed(2)}.${PNG ? 'png' : 'jpg'}`), await frame(t)); checkPageErrors('stills'); console.log('stills ->', out); done(0); }
+  if (mode === 'stills') { mkdirSync(out, { recursive: true }); const ts = rest.map(Number);
+    for (const t of ts) { const f = join(out, `${t.toFixed(2)}.${PNG ? 'png' : 'jpg'}`); writeFileSync(f, await frame(t)); }
+    checkPageErrors('stills');
+    console.log('stills ->', out); done(0); }
   if (mode !== 'video') fail('modo desconhecido: ' + mode);
   if (existsSync(resolve(out)) && !REPLACE) fail(`${out} já existe: grave uma nova versão (ex.: "… v2.mp4") ou passe --replace; promova o master com: python scripts/studio.py promote <render> <master>`);
   const total = TO ? +TO : await ev('window.TOTAL'), n0 = Math.round(FROM * FPS), n1 = Math.round(total * FPS), t0 = Date.now(), tmp = resolve(out).replace(/\.mp4$/i, '') + '.tmp.mp4';
@@ -229,19 +256,41 @@ try {
   report.blur = BLUR > 1 ? { subframes: BLUR, shutter: SHUTTER * 360, cuts: CUTS.length } : null;
   const subT = (tc, k) => { let ts = tc + ((k + 0.5) / BLUR - 0.5) * SHUTTER / FPS; for (const c of CUTS) { if (tc < c && ts >= c) ts = c - 1e-4; if (tc >= c && ts < c) ts = c; } return Math.max(0, ts); };
   const blurVf = BLUR > 1 ? `tmix=frames=${BLUR},select='eq(mod(n\\,${BLUR})\\,${BLUR - 1})',setpts=N/${FPS}/TB,` : '';
-  const ff = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS * BLUR), '-c:v', PNG ? 'png' : 'mjpeg', '-i', '-',
+  const encoder = dst => { const ff = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS * BLUR), '-c:v', PNG ? 'png' : 'mjpeg', '-i', '-',
     '-vf', blurVf + (PNG ? 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv'   // RGB in -> BT.709 limited; setparams so primaries/transfer are tagged too
                : 'colorspace=space=bt709:trc=bt709:primaries=bt709:range=tv:ispace=bt470bg:itrc=bt709:iprimaries=bt709:irange=pc:format=yuv420p'),   // JPEG (BT.601 full) -> BT.709 limited
     '-r', String(FPS),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-    '-movflags', '+faststart', tmp], { stdio: ['pipe', 'ignore', 'pipe'] });
-  let err = ''; ff.stderr.on('data', d => err += d); const fin = new Promise((ok, no) => ff.on('close', c => c === 0 ? ok() : no(new Error(err || 'ffmpeg failed'))));
+    '-movflags', '+faststart', dst], { stdio: ['pipe', 'ignore', 'pipe'] });
+    let err = ''; ff.stderr.on('data', d => err += d); ff.fin = new Promise((ok, no) => ff.on('close', c => c === 0 ? ok() : no(new Error(err || 'ffmpeg failed')))); return ff; };
+  // trechos contínuos, um por aba (≥ 30 quadros cada); cada trecho vira um MP4 e a emenda final copia sem recodificar
+  const nFr = n1 - n0, jobs = Math.min(JOBS, Math.max(1, Math.floor(nFr / 30))), size = Math.ceil(nFr / jobs);
+  const trechos = Array.from({ length: jobs }, (_, k) => [n0 + k * size, Math.min(n1, n0 + (k + 1) * size)]).filter(([a, b]) => a < b);
+  const parts = trechos.length > 1 ? trechos.map((_, k) => tmp.replace(/\.tmp\.mp4$/, `.part${k}.tmp.mp4`)) : [tmp];
+  report.jobs = trechos.length; const feitos = trechos.map(() => 0), encs = []; let aborta = false, ultimo = 0;
+  const progresso = (buf, forcar) => { const agora = Date.now(), d = feitos.reduce((x, y) => x + y, 0), el = (agora - t0) / 1000, eta = d ? el / d * (nFr - d) : null;
+    if (!forcar && agora - ultimo < 500) return; ultimo = agora;
+    process.stdout.write(`\r${d}/${nFr} quadros · ${trechos.length} aba(s) · ${el.toFixed(0)} s${eta != null ? ` · faltam ~${eta.toFixed(0)} s` : ''}   `); };
+  const trabalho = async (C, [a, b], dst, i) => {
+    const ff = encoder(dst); encs.push(ff);
+    for (let f = a; f < b && !aborta; f++) { let last;
+      for (let k = 0; k < BLUR; k++) { const tk = BLUR > 1 ? subT(f / FPS, k) : f / FPS; last = await C.frame(tk).catch(e => { throw new Error(`quadro ${f} (t=${tk.toFixed(3)} s): ${e.message}`); }); if (!ff.stdin.write(last)) await new Promise(r => ff.stdin.once('drain', r)); }
+      if (C.errors.length && !ALLOW_ERR) throw new Error(`erro na página no quadro ${f} (t=${(f / FPS).toFixed(3)} s): ${C.errors[0]}`);
+      feitos[i]++; progresso(last); }
+    ff.stdin.end(); await ff.fin; };
   try {
-    for (let f = n0; f < n1; f++) { for (let k = 0; k < BLUR; k++) { const tk = BLUR > 1 ? subT(f / FPS, k) : f / FPS; const b = await frame(tk).catch(e => { throw new Error(`quadro ${f} (t=${tk.toFixed(3)} s): ${e.message}`); }); if (!ff.stdin.write(b)) await new Promise(r => ff.stdin.once('drain', r)); }
-      if (pageErrors.length && !ALLOW_ERR) throw new Error(`erro na página no quadro ${f} (t=${(f / FPS).toFixed(3)} s): ${pageErrors[0]}`);
-      if (f % (FPS * 2) === 0) process.stdout.write(`\r${f}/${n1} frames ${((Date.now() - t0) / 1000).toFixed(0)}s`); }
-    ff.stdin.end(); await fin;
-  } catch (e) { try { ff.stdin.destroy(); ff.kill(); } catch {} await wait(300); try { if (existsSync(tmp)) unlinkSync(tmp); } catch {} fail(e.message); }
+    const conns = [C0]; if (trechos.length > 1) { stage = `abrindo ${trechos.length - 1} aba(s) extra`; conns.push(...await Promise.all(trechos.slice(1).map(async () => { const c = await novaAba(); await carregar(c); return c; }))); }
+    stage = 'render';
+    await Promise.all(trechos.map((r, i) => trabalho(conns[i], r, parts[i], i).catch(e => { aborta = true; throw e; })));
+    progresso(null, true);
+    if (parts.length > 1) {   // emenda sem recodificar (mesmos parâmetros em todos os trechos)
+      const lista = tmp + '.txt'; writeFileSync(lista, parts.map(p => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+      const cat = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lista, '-c', 'copy', '-movflags', '+faststart', tmp], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let ce = ''; cat.stderr.on('data', d => ce += d); await new Promise((ok, no) => cat.on('close', c => c === 0 ? ok() : no(new Error('emenda dos trechos falhou: ' + ce))));
+      for (const p of [...parts, lista]) try { unlinkSync(p); } catch {}
+    }
+  } catch (e) { aborta = true; for (const ff of encs) try { ff.stdin.destroy(); ff.kill(); } catch {} await wait(300);
+    for (const p of [...new Set([...parts, tmp, tmp + '.txt'])]) try { if (existsSync(p)) unlinkSync(p); } catch {} fail(e.message); }
   renameSync(tmp, resolve(out)); report.output = out;
   if (!TO && !FROM) { const tl = await ev('JSON.stringify(Object.assign({ fps: ' + FPS + ' }, window.TIMELINE || { total: window.TOTAL, scenes: [{ id: "s1", start: 0, end: window.TOTAL }], intentional: [] }))'); writeFileSync(resolve(out).replace(/\.mp4$/i, '') + '.timeline.json', tl); } report.seconds = (Date.now() - t0) / 1000;
   console.log(`\nSAVED ${out} (${n1 - n0} frames, ${W * SCALE}x${H * SCALE}, ${report.seconds.toFixed(0)} s)`); done(0);

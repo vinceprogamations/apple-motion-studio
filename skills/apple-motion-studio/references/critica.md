@@ -13,6 +13,9 @@ skill: sem quique no texto e uma câmera contínua.
 4. **Medições:** `qa_frames.py`, `qa_audio.py deliver` e a saída de `mix.py`. Os avisos de pico atrasado entram como evidência.
 
 ## Quem critica
+Monte o kit e o pedido com um comando: `python scripts/critica.py kit <render>.mp4 --projeto <filme> --rodada N --mix-log sound/mix.log`
+(gera `review/critica-rN/` com folha de contato, celular, 12 quadros do trecho mais rápido, medições e `BRIEF.md`). Depois lance o
+subagente com "Leia <...>/BRIEF.md e siga" e confira o `revisao.md` que ele escreveu antes de corrigir.
 Um **subagente novo**, que não escreveu o filme. Ele recebe o caminho do projeto, o briefing (`briefing.py resumo`) e este
 arquivo. Se não houver subagentes, faça você mesmo com a voz de crítico: evidência primeiro, sem defender o código. Ele olha
 TODAS as imagens e dá nota de 1 a 10. Uma nota 8 significa que dá para entregar a um cliente exigente.
@@ -27,6 +30,11 @@ TODAS as imagens e dá nota de 1 a 10. Uma nota 8 significa que dá para entrega
 | **Sincronia do som** | todo golpe cai com a imagem (±45 ms); a trilha na grade dos cortes (`batidas.py`); −14 LUFS | golpe fora > 80 ms, trilha derivando da grade, loudness fora → 6 |
 | **Composição em cada formato** | cada formato reenquadrado, não cortado; sem zonas mortas | 9:16 com um terço vazio por > 1 s → 7 |
 | **Acabamento** | sem quadro vazio, sem legenda dupla na troca, sem resto de cursor, sem lasca de letra na máscara | qualquer quadro vazio no meio, ou legenda dupla → 7 |
+
+Para o som, o crítico também pergunta (`references/sfx-apple-beta.md` § Gesto, timbre e repetição e § Escuta e entrega): o gesto
+principal se entende? alguma frase sonora virou fórmula (escada de notas, um efeito em cada card, "UI genérica")? o efeito vem
+da matéria da cena? O que não foi ouvido entra como "medido, não ouvido". Isso não cria critério novo: pesa em Sincronia do som
+e em Acabamento.
 
 Na saída, ele escreve em `revisao.md` do projeto:
 - a tabela com nota e evidência (tempo, quadro, medição);

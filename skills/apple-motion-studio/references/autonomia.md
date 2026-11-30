@@ -10,7 +10,7 @@ python scripts/studio.py state approve <projeto> <etapa> "<escolha>" [--by usuar
 python scripts/studio.py state show <projeto>                 # retomada numa sessão nova: master, aprovações, próxima operação
 ```
 
-Etapas: `brief`, `storyboard`, `direcao-visual`, `paleta-sonora`, `musica`, `foley`, `locucao`, `mix`, `assets`, `master`.
+Etapas: `brief`, `storyboard`, `direcao-visual`, `direcao-som` (o modo de som: 1 Claude decide, 2 aprofundada, 3 SFX APPLE BETA — `references/sound.md` § Direção de som), `paleta-sonora`, `musica`, `foley`, `locucao`, `mix`, `assets`, `master`.
 
 ## Os três estados de uma decisão (nunca misture)
 

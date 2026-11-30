@@ -11,6 +11,8 @@ for _s in (sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding='utf-8')
     except Exception: pass
 
+from lib import som_direcao as SD
+
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn')
 
 # (id, cabeçalho ≤12, pergunta, opções [(rótulo, descrição)], multi?, regex que indica que o pedido já respondeu)
@@ -50,6 +52,7 @@ Q = [
     ('Sim, misture com motion (Recommended)', 'Humanos dão escala e emoção; tudo com licença comercial'),
     ('Só motion graphics', 'Sem filmagem, só design animado'),
     ('Só as minhas pessoas', 'Use apenas fotos/vídeos que eu mandar, com autorização')], False, r'pessoas|humanos|gente|atores?|sem pessoas'),
+ ('direcao_som', 'Som', SD.PERGUNTA, SD.opcoes(), False, None),   # antes da trilha; regras em lib/som_direcao.py (situacao)
  ('musica', 'Música', 'Que trilha?', [
     ('Eletrônica com drop (Recommended)', 'Subida, respiro e drop no momento principal'),
     ('Atmosférica/garage', 'Mais suave, elegante, ainda com batida'),
@@ -86,6 +89,7 @@ PERMISSAO = ('estimativa', 'Tempo', 'Posso ler as configurações do seu PC (CPU
 
 def respondidas(pedido, estado=None):
     t = ' ' + norm(pedido) + ' '; r = {qid for qid, *_, rx in Q if rx and re.search(rx, t)}
+    if SD.situacao(estado, pedido)[0] != 'perguntar': r.add('direcao_som')   # já escolhida, delegada, projeto antigo ou pedido sem som
     if estado:
         r |= set((estado.get('briefing') or {}).keys())
         if estado.get('mode') in ('autonomo', 'hibrido'): r.add('modo')
@@ -116,6 +120,9 @@ def registrar(projeto, respostas):
     p = os.path.join(projeto, 'studio-state.json'); st = json.load(open(p, encoding='utf8')) if os.path.exists(p) else {}
     b = st.setdefault('briefing', {}); hoje = datetime.date.today().isoformat()
     for k, v in respostas.items(): b[k] = {'resposta': v, 'data': hoje}
+    if 'direcao_som' in respostas:   # a mesma escolha vai para o estado de decisões (retomada, gate, conversa)
+        ok, m = SD.registrar(st, respostas['direcao_som'], 'usuario')
+        if not ok: del b['direcao_som']; print('AVISO direcao_som: ' + m, file=sys.stderr)
     os.makedirs(projeto, exist_ok=True); json.dump(st, open(p, 'w', encoding='utf8'), ensure_ascii=False, indent=1); return b
 
 def main():

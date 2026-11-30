@@ -81,7 +81,7 @@ movimento longo use **uma** curva só (ou `blender/tracks.py`/spline monotônica
 ## 4. Composição e densidade
 - Ação **no centro** (mira invisível); o centro óptico fica um pouco acima do geométrico. Espaço para a headline em cima.
 - Cada estado: 1 foco + até 2 secundários; ≤ 3 coisas se movendo ao mesmo tempo; um movimento dominante por plano.
-- Mas **não pode ficar vazio**: o usuário achou o Vela v1 "muito simples". O que deu certo no Vela v2:
+- Mas **não pode ficar vazio**: um filme anterior foi achado "muito simples". O que deu certo na versão seguinte:
   partículas de profundidade com seed, chips de vidro em volta do foco (ícone + rótulo + valor), fluxos de energia
   tracejados correndo para o foco, cartões secundários entrando em cascata, toast de notificação, números contando,
   pulsos/anéis no drop, callouts com linha fina apontando partes do produto 3D.
@@ -96,14 +96,14 @@ movimento longo use **uma** curva só (ou `blender/tracks.py`/spline monotônica
 - DOF raso no 3D (gl3d `aperture`) faz o browser parecer filmado.
 - **Uma luz-chave** (direção fixa, todas as sombras concordam) + um preenchimento frio fraco do lado oposto. Girar o
   objeto/luz faz o especular correr e "vende" o material; mover a câmera vende o espaço.
-- Troca 2D → 3D: troque no mesmo tamanho de tela (o Vela precisou de `sc × 1,05` para não pular) e desenhe a headline nos dois ramos.
+- Troca 2D → 3D: troque no mesmo tamanho de tela (um filme precisou de `sc × 1,05` para não pular) e desenhe a headline nos dois ramos.
 
 ## 6. Transições (o coração)
 Em ordem de preferência:
 1. **Morph / elemento compartilhado** — o objeto do plano cresce, muda de forma e vira o próximo (círculo ↔ quadrado
    arredondado ↔ cartão ↔ tela). Inunde a forma com o fundo do próximo plano antes, depois o próximo entra 93 % → 100 %.
 2. **Match cut** por silhueta, posição ou cor.
-3. **Máscara com a forma do objeto** — o furo do anel vira janela (íris do Nuvra), o círculo revela (`reveal()`).
+3. **Máscara com a forma do objeto** — o furo do anel vira janela (íris), o círculo revela (`reveal()`).
    Íris circular genérica parece retrô: use a forma do próprio objeto.
 4. **Mergulho/push-through** — a câmera entra na tela do celular.
 5. **Materialização do vidro** — o cartão entra modulando a lente (blur/refração) em vez da opacidade. Ver `liquid-glass.md`.
@@ -123,7 +123,7 @@ Nunca cross dissolve entre planos. Opacidade só dentro de uma transformação m
 
 ## 8. Cor, grão e motion blur
 - Fundo escuro **com cor**: uma luz-chave quente/da marca + preenchimento frio, que se movem devagar (`paintBG`). Preto e branco chapado foi rejeitado.
-- **Um matiz de acento por filme** (Vela: âmbar #FFB547 → #FF7A1A; outra marca: o teal dela). O resto em brancos e cinzas quentes.
+- **Um matiz de acento por filme** (ex.: âmbar #FFB547 → #FF7A1A; outra marca: o teal dela). O resto em brancos e cinzas quentes.
 - Grão animado sutil (overlay ~6 %, 4 texturas com seed alternando) evita banding de 8 bits no escuro.
 - Motion blur por sub-frames: 6 nas janelas `FAST` (movimentos rápidos), 2 no resto, obturador 180° (`0.5/25`). Fantasma = poucos sub-frames.
 - **Páginas DOM:** `render_dom.mjs video … --blur N` captura N subquadros num obturador de 180° e o ffmpeg faz a média. Os

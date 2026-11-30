@@ -1,5 +1,6 @@
 # Registro de trilhas já usadas: nenhum filme repete a música de outro (nem como alternativa oferecida ao usuário).
 #   python trilhas.py livre <arquivo> [--registro audio-library/USADAS.json]      # exit 0 livre · 3 já usada (diz onde)
+#   python trilhas.py livre                                                         # sem arquivo: lista as faixas do acervo ainda não usadas
 #   python trilhas.py usar <arquivo> "<filme>" [--registro ...]                     # grava ao promover o master (e ao oferecer A/B/C)
 #   python trilhas.py listar [--registro ...]
 # O registro padrão é audio-library/USADAS.json a partir da pasta atual (ou da variável STUDIO_USADAS). music_pick.py o lê sozinho.
@@ -29,6 +30,12 @@ def main():
     if a.cmd == 'listar':
         for f in reg['faixas']: print(f"{f['arquivo']}  →  {', '.join(f['filmes'])}")
         return
+    if a.cmd == 'livre' and not a.arquivo:   # sem arquivo: o que do acervo (pasta music/ ao lado do registro) ainda está livre
+        import glob
+        raiz = os.path.join(os.path.dirname(p), 'music'); fs = sorted(f for e in ('mp3', 'wav', 'ogg', 'flac') for f in glob.glob(os.path.join(raiz, '**', '*.' + e), recursive=True))
+        livres = [f for f in fs if not usada(f, reg) and 'jingle' not in f.lower()]
+        for f in livres: print(os.path.relpath(f, raiz))
+        print(f'{len(livres)} livres de {len(fs)} no acervo ({raiz})'); return
     if a.cmd == 'livre':
         u = usada(a.arquivo, reg)
         if u: print(f'JÁ USADA em: {", ".join(u)} — escolha outra faixa'); sys.exit(3)

@@ -17,7 +17,7 @@ function extract(file, re) { const src = readFileSync(new URL(P + file, import.m
 const load = (o) => o.kind === 'arrow' ? new Function('return ' + extract(o.file, o.re).replace(/;$/, ''))() : new Function(extract(o.file, o.re) + '; return ' + o.fn + ';')();
 const pick = (i, fb) => ORIGIN ? load(ORIG[i]) : fb;
 const L = i => ORIGIN ? ORIG[i].label : ['canvas antigo A', 'canvas antigo B', 'canvas Apple', 'DOM'][i];
-const fNuvra = pick(0, MC.legacySpringFZ), fCrivo2 = pick(1, MC.legacySpringFZ), fVela = pick(2, MC.legacySpringApple), fReels = pick(3, MC.legacySprDOM);
+const fA = pick(0, MC.legacySpringFZ), fB = pick(1, MC.legacySpringFZ), fC = pick(2, MC.legacySpringApple), fReels = pick(3, MC.legacySprDOM);
 const T = Array.from({ length: 400 }, (_, i) => -0.05 + i * 0.01);
 function maxDiff(a, b, params) { let m = 0; for (const ps of params) for (const t of T) { const d = Math.abs(a(t, ...ps) - b(t, ...ps)); if (!(d <= m)) m = isNaN(d) ? Infinity : d; } return m; }
 const fzGrid = []; for (let f = 0.5; f <= 3.01; f += 0.25) for (let z = 0.3; z <= 0.951; z += 0.05) fzGrid.push([f, +z.toFixed(2)]);
@@ -25,11 +25,11 @@ const daGrid = []; for (let d = 0.3; d <= 1.21; d += 0.1) for (const b of [0, 0.
 const domGrid = [...fzGrid, [1.0, 1], [0.7, 1], [1.5, 1]];
 const uni = (kind) => kind === 'fz' ? (t, f, z) => MC.value(t, MC.freq(f, z)) : (t, d, b) => MC.value(t, MC.apple(d, b));
 if (!ORIGIN) console.log('AVISO: filmes de origem ausentes (checkout público): as 4 checagens contra arquivos reais viram autoconferência dos adaptadores');
-check(`legacy FZ = ${L(0)} (arquivo real)`, maxDiff(MC.legacySpringFZ, fNuvra, fzGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringFZ, fNuvra, fzGrid));
-check(`legacy FZ = ${L(1)} (arquivo real)`, maxDiff(MC.legacySpringFZ, fCrivo2, fzGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringFZ, fCrivo2, fzGrid));
-check(`legacy Apple = ${L(2)} (arquivo real)`, maxDiff(MC.legacySpringApple, fVela, daGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringApple, fVela, daGrid));
+check(`legacy FZ = ${L(0)} (arquivo real)`, maxDiff(MC.legacySpringFZ, fA, fzGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringFZ, fA, fzGrid));
+check(`legacy FZ = ${L(1)} (arquivo real)`, maxDiff(MC.legacySpringFZ, fB, fzGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringFZ, fB, fzGrid));
+check(`legacy Apple = ${L(2)} (arquivo real)`, maxDiff(MC.legacySpringApple, fC, daGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySpringApple, fC, daGrid));
 check(`legacy DOM = ${L(3)} (arquivo real)`, maxDiff(MC.legacySprDOM, fReels, domGrid) === 0, 'diferença máx ' + maxDiff(MC.legacySprDOM, fReels, domGrid));
-const dFZ = maxDiff(uni('fz'), fNuvra, fzGrid), dAp = maxDiff(uni('ap'), fVela, daGrid), dDom = maxDiff(uni('fz'), fReels, domGrid);
+const dFZ = maxDiff(uni('fz'), fA, fzGrid), dAp = maxDiff(uni('ap'), fC, daGrid), dDom = maxDiff(uni('fz'), fReels, domGrid);
 check('núcleo único ≈ fórmula freq/ζ antiga (ζ<1)', dFZ < 1e-12, 'diferença máx ' + dFZ.toExponential(2));
 check('núcleo único ≈ fórmula Apple duration/bounce', dAp < 1e-12, 'diferença máx ' + dAp.toExponential(2));
 check('núcleo único ≈ fórmula DOM (inclui ζ=1)', dDom < 1e-12, 'diferença máx ' + dDom.toExponential(2));

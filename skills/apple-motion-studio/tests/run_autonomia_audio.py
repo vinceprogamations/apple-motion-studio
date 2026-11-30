@@ -92,7 +92,7 @@ def voice_like(dur, words):   # harmonic source with formant-ish band and syllab
     src = sosfilt(butter(2, [500 / (SR / 2), 3000 / (SR / 2)], 'band', output='sos'), src); envv = np.zeros(n)
     for a, b in words: i, j = int(a * SR), int(b * SR); envv[i:j] = np.sin(np.linspace(0, np.pi, j - i)) ** 0.5 * (0.6 + 0.4 * np.abs(np.sin(np.linspace(0, 9, j - i))))
     return src / np.abs(src).max() * envv * 0.32
-words = [(9.2, 9.7), (9.8, 10.6)]   # "Ressoa" + "R1" → the key word is 9.8–10.6 (on the drop's energy)
+words = [(9.2, 9.7), (9.8, 10.6)]   # "Marca" + "R1" → the key word is 9.8–10.6 (on the drop's energy)
 vo = voice_like(21, words); wav(f'{W}/voz.wav', vo)
 run(PY, 'scripts/synth_music.py', f'{W}/musica-sem-recuo.wav', '--len', '21', '--drop', '9', '--seed', '2')
 run(PY, 'scripts/synth_music.py', f'{W}/musica-com-recuo.wav', '--len', '21', '--drop', '9', '--seed', '2', '--voice-gap', '9.1-10.8:12')

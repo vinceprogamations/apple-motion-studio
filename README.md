@@ -5,7 +5,7 @@
 <p align="center"><b>Comerciais dirigidos por código para Claude Code e Codex.</b> Do briefing ao MP4 com som, e cada nota vira uma mudança localizada:<br>
 "atrase a confirmação em seis quadros", "deixe esse som menos estridente", "troque a foto deste perfil".</p>
 
-<p align="center"><img src="assets/banner.png" alt="Banner: título, chips, ícones e três quadros de um filme de Natal em 3D (Blender) feito com a skill" width="820"></p>
+<p align="center"><img src="assets/banner.png" alt="Banner: título, chips, ícones e três quadros de filmes de exemplo (Blender e interface) feitos com a skill" width="820"></p>
 
 > Projeto independente, **sem afiliação com a Apple Inc.** "Apple" no nome indica a referência de estilo dos filmes de
 > lançamento (precisão, materialidade, tipografia, som). A skill nunca usa logotipo, fontes, sons ou textos da Apple.

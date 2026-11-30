@@ -16,7 +16,7 @@ tudo **de uma vez**, nunca a conta-gotas. Se o pedido **não** delega ("faz tudo
 primeira resposta termina nas perguntas e **não produz a peça**, mesmo numa execução não interativa. Ela tem, nesta ordem:
 1. **Uma linha com o que você entendeu:** formato (apresentação = **vídeo animado**; para slides editáveis existe outra skill), duração proposta, marca e o material encontrado (procure no projeto e nos Downloads do usuário pelo nome da marca).
 2. **O questionário:** `python scripts/briefing.py perguntas "<pedido>" --projeto <projeto> --json`. Ele traz só o que o pedido
-   ainda não respondeu: onde roda, duração, público, a frase, material, sensação, pessoas, música, voz, CTA, uso, prioridade e
+   ainda não respondeu: onde roda, duração, público, a frase, material, sensação, pessoas, direção de som (três modos), música, voz, CTA, uso, prioridade e
    aprovações, com a opção recomendada primeiro.
    - Com `AskUserQuestion`: **uma chamada por bloco** do `--json` (até 4 perguntas cada, em sequência). Adapte o texto das opções ao
      negócio (cafeteria, clínica, app…) sem trocar os ids. A última pergunta é a permissão da estimativa de tempo.
@@ -57,14 +57,29 @@ diz o que está pronto, ausente ou é extensão opcional (FFmpeg/Chrome/Blender 
 | # | Etapa | Resultado | Leia |
 |---|---|---|---|
 | 1 | Brief + guia de estilo | o que o espectador deve perceber, sentir, lembrar; formato; som | `references/launch-film-brief.md` |
-| 1b | **Textos + música primeiro** (pedido do usuário): roteiro com todo texto de tela (gancho, virada, CTA; slogan uma vez só) e trilha escolhida com a grade (drop/respiros) | `copy.md` do filme + trilha registrada | `references/copy.md`, `references/sound.md` |
+| 1b | **Textos + música primeiro** (pedido do usuário): roteiro com todo texto de tela (gancho, virada, CTA; slogan uma vez só) e trilha escolhida com a grade (drop/respiros), depois da **direção de som** (`direcao_som.py estado`: 1 Claude decide · 2 aprofundada · 3 SFX APPLE BETA) | `copy.md` do filme + trilha e modo de som registrados | `references/copy.md`, `references/sound.md` |
 | 2 | Storyboard com assets reais → **checkpoint conforme a delegação** (guiado: pare até "aprovado"; autônomo: revisão interna registrada) | quadros na resolução final + folha + `asset-manifest.json` | `references/storyboard.md`, `references/autonomia.md` |
 | 3 | Beat sheet, depois animação | cenas com `anim(lt)` / `renderAt(t)` | `references/motion-system.md` + engine abaixo |
 | 4 | Revisão de stills | folha de contato, recortes 1:1 | `references/qa.md` |
 | 5 | Render (portões automáticos) | MP4 + `.report.json` + `.timeline.json` | `references/dom-pipeline.md` |
-| 6 | QA de quadros, **crítica com nota (≥ 2 rodadas, tudo ≥ 8)** e promoção do master | `qa_celular.py`, `revisao.md`, `studio.py promote` | `references/qa.md`, `references/critica.md` |
+| 6 | QA de quadros, **crítica com nota por subagente (≥ 2 rodadas, tudo ≥ 8)** e promoção do master | `critica.py kit` → subagente → `revisao.md`, `studio.py promote` | `references/qa.md`, `references/critica.md` |
 | 7 | **SFX em cima da animação pronta** (a trilha já foi decidida na 1b) | cues, mix, master com áudio | `references/sound.md` |
 | 8 | Notas | nova versão; nunca sobrescrever o aprovado | `references/notas.md` |
+
+**Leitura por etapa.** Leia o guia de cada etapa quando chegar nela, não todos na abertura. Primeiro as regras obrigatórias da etapa,
+depois o trecho que a tarefa pede, localizado pelo título (`grep -n "^## " <guia>`) ou pelo símbolo no template; abra as seções vizinhas
+sempre que forem necessárias para entender ou aplicar a regra.
+- 1b: `copy.md` inteiro (é curto) + `sound.md` § Direção de som (três modos), § Direção sonora, § Preferências deste projeto, § Música nova; modo 3: `sfx-apple-beta.md` só nas seções que `direcao_som.py estado` indicar.
+- 2: `storyboard.md` inteiro.
+- 3: `motion-system.md` § 6 Transições e § 7 Texto; as outras seções quando a cena pedir. Engine: `dom-pipeline.md` § Peças, § Cantos, § Sequência e cortes.
+- 4–6: `qa.md` § Checklist; `critica.md` inteiro.
+- 7: `sound.md` § Gesto antes de decoração, § Escolher o som de cada batida, § Sincronia, § Fluxo; `reaper.md` quando a mix for no REAPER; modo 2: comparação só do trecho (`direcao_som.py trecho`/`decisao`).
+- Blender: `blender.md` § Quando usar + a seção do plano em questão.
+
+Decisão já registrada (`studio-state.json`, `copy.md`, `BEATS.md`, manifesto) e trecho já lido nesta sessão não precisam ser relidos.
+Guias, templates e as análises quadro a quadro de `referencias/` ficam completos, e a revisão visual segue inteira: resolução das
+evidências, pontos de inspeção por transição e quadro a quadro quando pedido. Explorar ideias, comparar versões e refinar continuam livres.
+Recomendação operacional: um filme novo começa numa sessão nova e retoma pelo estado em disco (`studio.py state show <projeto> --curto`).
 
 **Estudos de caso (catálogo de 14 fichas, `references/casos/`) no primeiro briefing:** rode
 `python scripts/casos.py sugerir "<pedido>" --projeto <projeto>` e siga o modo:
@@ -82,7 +97,8 @@ Notas não são aprovação. Se uma nota muda planos, ordem ou transições, vol
 `studio-state.json` com o modo (autônomo / híbrido / guiado), o que foi delegado, reservado ou aprovado, restrições ("sem
 locução") e assets obrigatórios. Antes de qualquer escolha de gosto: `studio.py state gate <projeto> <etapa>` — exit 0
 decida e registre (`state decide`), 3 faça só aquela pergunta, 4 entregue como prévia. Sem verba declarada = custo adicional
-zero. Uma nova sessão retoma por `studio.py state show <projeto>`.
+zero. Uma nova sessão retoma por `studio.py state show <projeto>`. Para o agente, toda operação de `state` aceita `--curto`
+(modo, etapa atual, aprovações com evidência, PENDENTE, master; mesmos exit codes; o pedido completo fica em `studio-state.json`).
 
 ## Gatilhos de leitura (obrigatórios)
 | O pedido envolve… | Leia | Use |
@@ -91,6 +107,7 @@ zero. Uma nova sessão retoma por `studio.py state show <projeto>`.
 | marca real do usuário | docs da marca (projeto e Downloads do usuário) antes de desenhar | `scripts/split_logo.py` para logo plano por peças |
 | interfaces, fotos, Reels, texto, vidro | `references/dom-pipeline.md`, `references/liquid-glass.md` | `templates/dom/` + `scripts/render_dom.mjs` |
 | **modelo 3D, HDRI, material ou tela de app** (produto, cenário, celular, perfil, conversa) | `references/acervo.md` | `scripts/acervo.py status/pergunta/baixar/chrome` — use o acervo antes de modelar ou desenhar do zero |
+| **aparelho protagonista** (notebook, celular, relógio, tablet, fone) | `references/acervo.md` § Aparelho protagonista | `scripts/acervo.py aparelho <tipo>`: acervo local primeiro; sem logo nem inscrição; modelo de fora só grátis, licenciado e registrado; pago = valor e espera |
 | **celular/tablet em cena** ou **folhas, respingos, natureza** | `references/dom-pipeline.md` § Cantos | `templates/dom/device.js` (`buildDevice`) + `scripts/blender/device_front.py`; `templates/dom/organico.js` |
 | **qualquer canto arredondado** (ícone de app, card, janela, celular, botão) | `references/dom-pipeline.md` § Cantos: squircle sempre | `corner-shape: squircle` (já no `common.css`); círculos = `.circle` |
 | fotos/imagens/logos em cena | `references/dom-pipeline.md` § Assets | `asset-manifest.json` + `scripts/assets.py` |
@@ -102,14 +119,16 @@ zero. Uma nova sessão retoma por `studio.py state show <projeto>`.
 | apresentação comercial, pitch, proposta animada (16:9) | `references/casos/README.md`, `references/storyboard.md` | `scripts/apresentacao.py init`, `templates/dom/apresentacao.js`, `scripts/casos.py` |
 | comercial com pessoas, filmagem, banco de vídeo, atuação | `references/pessoas.md`, `references/integracoes.md` | `templates/dom/footage.js`, proxies all-intra |
 | ideia, direção, duas tiras, referência por tipo de problema | `references/storyboard.md`, `references/repertorio.md` | `templates/storyboard-board.html` |
-| som, trilha, voz, licenças | `references/sound.md`, `references/autonomia.md` | `batidas.py` (andamento real → grade de cortes), `mix.py --stems`, `music_pick.py`, `trilhas.py livre/usar` (nenhum filme repete a música de outro), `synth_music.py`, `finish.py`, `qa_audio.py` |
+| som, trilha, voz, licenças | `references/sound.md` (§ Direção de som: três modos), `references/autonomia.md`, modo 3: `references/sfx-apple-beta.md` por seção | `direcao_som.py` (pergunta/estado/escolher/trecho/decisao), `batidas.py` (andamento real → grade de cortes), `mix.py --stems`, `music_pick.py`, `trilhas.py livre/usar` (nenhum filme repete a música de outro), `synth_music.py`, `finish.py`, `qa_audio.py` |
+| ajuste fino de mix, vale antes do drop, "atrasa N quadros", "tira o som X", emenda na trilha, sessão para abrir no REAPER | `references/reaper.md` | `reaper_sessao.py build/nota/calibrar/comparar`, `finish.py --mix` |
+| escolher ou trocar trilha ("não combinou", "quero harmônica", som estranho/"de nave") | `references/sound.md` § Música | `perfil_trilha.py` (veredito, ruído, trecho antes do drop), `mix.py` (AVISO TIMBRE), `--music-db auto` |
 | tempo de produção, "quanto demora", PC do usuário | `references/relacionamento.md` | `estimativa.py ler/estimar` (com consentimento) |
 | motion blur, movimento rápido, rolagem, whip | `references/motion-system.md` § 8 | `render_dom.mjs video … --blur 4–8` |
 | legendas, texto sobre transições | `references/qa.md` § Composição | `captions.py`, `render_dom.mjs layout` |
 | Open Design, Higgsfield, Artlist, imagens assistidas, Adobe | `references/integracoes.md` | `studio.py doctor` |
 | instalar programas, ferramentas pagas/MCP, baixar pelo navegador, material do usuário | `references/relacionamento.md`, `references/ferramentas.json` | `ambiente.py`, `material.py`, `conversa.py` |
 | **textos de tela, gancho, slogan, CTA** — inclusive "só revisar o texto" ou "só o texto" | `references/copy.md` (etapa obrigatória antes do storyboard; com `copy-that-sells`/`hook-writer`/`reels-script` se instalados) | `<filme>/copy.md` |
-| **aparelho articulado ou objeto 3D com peças** (notebook, tampa, porta, celular) | `references/blender.md` § Guia de execução + caso de regressão do notebook | `scripts/blender/kit.py` + `Empty` no eixo físico |
+| **aparelho articulado ou objeto 3D com peças** (notebook, tampa, porta, celular) | `references/acervo.md` § Aparelho protagonista (de onde vem o modelo) + `references/blender.md` § Guia de execução + caso de regressão do notebook | `scripts/blender/kit.py` + `Empty` no eixo físico |
 | **filme com todos os assets prontos** | `references/copy.md` → `references/storyboard.md` (pule a geração; só manifesto + portões) | `assets.py approve` |
 | **imagem nova a gerar** (foto de vaga, produto, hero de site) | `references/integracoes.md` § Imagens novas pelo Chrome (3 modos) | Claude in Chrome + `asset-manifest.json` |
 | algo quebrado | `references/pitfalls.md`, `references/qa.md` | `scripts/qa_frames.py`, logs `.report.json` |
@@ -127,9 +146,9 @@ Registre no estado do projeto (`BEATS.md` / `CREDITOS.txt` / manifesto) o que fo
 ## Comandos essenciais
 ```bash
 node scripts/render_dom.mjs stills <filme>/sequence.html <filme>/review/r1 0.5 1.2 ... --root <projeto>
-node scripts/render_dom.mjs video  <filme>/sequence.html "<filme>/out/<Filme> v1.mp4" --fps 60 --root <projeto> [--scale 2] [--png]
+node scripts/render_dom.mjs video  <filme>/sequence.html "<filme>/out/<Filme> v1.mp4" --fps 60 --root <projeto> [--scale 2] [--png] [--jobs 4]   # 4 abas em paralelo por padrão (1,9×)
 node scripts/render.mjs video <filme>.html "<filme>/out/<Filme> v1.mp4" --fps 25 --scale 1 --gpu      # canvas
-python scripts/qa_frames.py "<render>.mp4" --timeline "<render>.timeline.json"
+python scripts/qa_frames.py "<render>.mp4" --timeline "<render>.timeline.json" --curto   # agrupa por tipo com TODOS os intervalos; relatório completo em <render>.qa.json
 python scripts/studio.py promote "<render>.mp4" "<filme>/out/<Filme> - MASTER.mp4"
 python scripts/qa_audio.py deliver "<master>.mp4" --timeline "<render>.timeline.json"   # loudness/true peak/mono no arquivo decodificado
 node scripts/render_dom.mjs layout <filme>/sequence.html <filme>/qa/layout --root <projeto>   # colisões de texto por amostragem
@@ -146,7 +165,7 @@ python scripts/studio.py sync && python scripts/studio.py validate      # depois
 - Nunca use nome, fonte SF, sons ou copy da Apple; nunca desenhe logo real de memória; claims só verdadeiros; fotos geradas = pessoas fictícias, nunca apresentadas como clientes reais. Fotos de pessoas reais só com autorização registrada no manifesto.
 
 ## Scripts
-`briefing.py` (perguntas/registrar/resumo) · `acervo.py` (status/pergunta/baixar/chrome) · `estimativa.py` (ler/estimar) · `ambiente.py` (plano/instalar/mcp/aviso) · `material.py` · `conversa.py` (abertura/entrega) · `qa_celular.py` · `batidas.py` · `render.mjs` (canvas, `dump`) · `render_dom.mjs` (DOM, portões, `stills/video/events/timeline/check/layout`) · `qa_audio.py` · `captions.py` · `music_pick.py` · `trilhas.py` · `synth_music.py` · `qa_frames.py` · `studio.py`
-(`doctor/sync/validate/promote/state/public`) · `assets.py` · `mix.py` · `finish.py` · `music_scan.py` · `split_logo.py` · `contact_sheet.py`
+`briefing.py` (perguntas/registrar/resumo) · `direcao_som.py` (pergunta/estado/escolher/trecho/decisao) · `acervo.py` (status/pergunta/baixar/chrome) · `estimativa.py` (ler/estimar) · `ambiente.py` (plano/instalar/mcp/aviso) · `material.py` · `conversa.py` (abertura/entrega) · `qa_celular.py` · `batidas.py` · `render.mjs` (canvas, `dump`) · `render_dom.mjs` (DOM, portões, `stills/video/events/timeline/check/layout`) · `qa_audio.py` · `captions.py` · `music_pick.py` · `trilhas.py` · `synth_music.py` · `qa_frames.py` · `studio.py`
+(`doctor/sync/validate/promote/state/public`) · `assets.py` · `mix.py` (sincronia + AVISO TIMBRE) · `finish.py` (`--mix` finaliza um WAV pronto; `--music-db auto`) · `perfil_trilha.py` · `critica.py` · `reaper_sessao.py` + `reaper/montar_sessao.lua` · `music_scan.py` · `split_logo.py` · `logo_cores.py` (logo na paleta do filme) · `contact_sheet.py`
 / `sheet916.py` · `gl3d.js` · `puppet.js` · `key.py` / `split.py` / `grid.py` · `synth_sfx.py` · `blender/` · `compose_into_clip.py` ·
 `lib/tools.{mjs,py}` (acha FFmpeg/Chrome/Blender). Testes: `tests/run_*.py` (as evidências ficam em tests/evidence na cópia canônica e não são distribuídas).

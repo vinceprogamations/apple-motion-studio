@@ -5,7 +5,7 @@
 // 2) Na cena:  const P = await buildDevice(document.getElementById('ph'), 560);   // P.ui recebe a interface, desenhada em pontos (440 de largura)
 //    <div id="ph"><div class="ip-ui"> …interface… </div></div>   (o .ip-ui pode existir no HTML; senão é criado)
 // Camadas: borda preta (máscara cheia) → tela (máscara reduzida em `bezel`, cantos concêntricos) → moldura PNG por cima.
-// A geometria da tela é MEDIDA na máscara (qualquer modelo serve). Referência de uso: filme de barbearia (landing page) de 28/11/2026.
+// A geometria da tela é MEDIDA na máscara (qualquer modelo serve). Referência de uso: filme de landing page de 28/11/2026.
 (function () {
   const css = `.iph{position:absolute}.iph>*{position:absolute}.ip-bez{inset:0;background:#000}.ip-disp{overflow:hidden;background:#000}
 .ip-frame{left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:none}.ip-ui{position:absolute;left:0;top:0;overflow:hidden}`;

@@ -33,6 +33,20 @@ de onde, quando e com que consentimento).
    lista continua exigindo o sim explícito (`references/relacionamento.md`).
 3. Se o usuário recusar, siga sem o acervo e não pergunte de novo no mesmo projeto (registre em `studio-state.json`).
 
+## Aparelho protagonista (notebook, celular, relógio, tablet, fone)
+Antes de construir um aparelho do zero: `python scripts/acervo.py aparelho <notebook|celular|relogio|tablet|fone>`.
+- **exit 0, o acervo tem o modelo:** use-o. Um modelo de marca real **não é descartado** por ser de marca; o que sai é o símbolo e
+  toda inscrição. O comando lista as texturas e materiais com logo (ex.: `apple_logo__aluminium`, `macbook_logo`): troque por
+  material neutro, sem vestígio visível. Depois, uma prévia no enquadramento real do filme: dobradiça/articulação, ligação do
+  teclado com a base, folga ao fechar, materiais e acabamento (`references/blender.md` § caso de regressão). CC-BY → `CREDITOS.txt`.
+- **exit 3, falta o modelo:** procure um de qualidade em fonte confiável, com licença que permita uso comercial **e adaptação**.
+  Grátis e adequado → baixe (um arquivo, pelo navegador quando a fonte pede login), registre origem, autor e licença em
+  `acervo.json` e no `CREDITOS.txt`, e teste geometria, materiais e articulação numa prévia. **Pago → informe o valor e a licença
+  e espere a autorização.** Só opções inadequadas → diga o que faltou **antes** de trocar um aparelho protagonista por uma
+  aproximação genérica. Prefira adaptar um bom modelo quando ele resolve melhor a cena.
+- **Notebook de apresentação:** proporção e silhueta de MacBook, tampa limpa, sem a maçã, sem inscrição de marca nem vestígio de logo.
+- Rode da raiz do projeto ou passe `--dir`; dentro de um worktree git o comando procura o acervo no checkout principal.
+
 ## Como usar
 - **Produto ou cenário fotorrealista (Blender):** procure primeiro em `modelos-3d/`; ilumine com um HDRI de `hdris/` (estúdio pequeno
   para produto, `photo_studio_loft_hall` para ambiente quente); superfícies com `materiais/`.

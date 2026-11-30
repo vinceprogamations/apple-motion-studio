@@ -1,5 +1,7 @@
 # Frame integrity + timeline coverage for a rendered video (spec §§ 64, 67, 85).
-#   python qa_frames.py <video.mp4> [--timeline timeline.json] [--fps 60] [--size 1080x1920] [--duration 40] [--audio] [--json report.json]
+#   python qa_frames.py <video.mp4> [--timeline timeline.json] [--fps 60] [--size 1080x1920] [--duration 40] [--audio] [--json report.json] [--curto]
+#   --curto: mesma verificação e mesmo exit code; agrupa ocorrências do mesmo tipo listando TODOS os intervalos (s, quadros e cena
+#            quando há mais de uma) e grava o relatório completo em --json (padrão: <video>.qa.json), cujo caminho é impresso.
 # Checks (each one actually measured):
 #   container  : decodes without errors (ffmpeg -v error), fps, size, duration, frame count = duration*fps
 #   black      : blackdetect (pixel <= 10 %, >= 0.1 s)          white : same on the negated picture
@@ -30,16 +32,17 @@ def ranges(log, kind):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('video'); ap.add_argument('--timeline'); ap.add_argument('--fps', type=float); ap.add_argument('--size'); ap.add_argument('--duration', type=float)
-    ap.add_argument('--audio', action='store_true'); ap.add_argument('--json'); a = ap.parse_args()
+    ap.add_argument('--audio', action='store_true'); ap.add_argument('--json'); ap.add_argument('--curto', action='store_true'); a = ap.parse_args()
     tl = json.load(open(a.timeline, encoding='utf8')) if a.timeline else {}
     fps_exp = a.fps or tl.get('fps'); dur_exp = a.duration or tl.get('total'); intents = tl.get('intentional', [])
-    out = {'video': a.video, 'problems': [], 'intentional': [], 'measures': {}}
+    out = {'video': a.video, 'problems': [], 'intentional': [], 'measures': {}}; itens = []   # as mesmas ocorrências, estruturadas (só para --curto)
     def problem(kind, msg, t0=None, t1=None):
         for it in intents:
             same = it['type'] == kind or (it['type'] in ('hold', 'static_logo', 'black', 'white') and kind in ('freeze', 'dupes'))   # a declared black/white/hold range is also static
             if same and t0 is not None and t0 >= it['from'] - 0.05 and (t1 if t1 is not None else t0) <= it['to'] + 0.05:
-                out['intentional'].append(f'{kind} {t0:.2f}–{(t1 if t1 is not None else t0):.2f}s (declarado: {it["type"]}, {it.get("why", "")})'); return
-        out['problems'].append(f'{kind}: {msg}')
+                out['intentional'].append(f'{kind} {t0:.2f}–{(t1 if t1 is not None else t0):.2f}s (declarado: {it["type"]}, {it.get("why", "")})')
+                itens.append(dict(kind=kind, msg=msg, t0=t0, t1=t1, intencional=it['type'] + (', ' + it['why'] if it.get('why') else ''))); return
+        out['problems'].append(f'{kind}: {msg}'); itens.append(dict(kind=kind, msg=msg, t0=t0, t1=t1, intencional=None))
     # container
     pr = json.loads(subprocess.run([FP, '-v', 'error', '-count_frames', '-show_entries', 'stream=codec_type,width,height,r_frame_rate,nb_read_frames:format=duration', '-of', 'json', a.video], capture_output=True, text=True).stdout or '{}')
     v = next((s for s in pr.get('streams', []) if s['codec_type'] == 'video'), None)
@@ -92,10 +95,32 @@ def main():
             for t0, t1 in ranges(ff(['-i', a.video, '-af', 'silencedetect=n=-50dB:d=0.5', '-vn', '-f', 'null', '-']), 'silence'):
                 problem('silence', f'silêncio {t0:.2f}–{(t1 if t1 is not None else dur):.2f} s', t0, t1 if t1 is not None else dur)
     m = out['measures']; print(f"{a.video}\n  {m['size']} · {m['fps']:.3f} fps · {m['duration']:.3f} s · {m['frames']} quadros · áudio {'sim' if m['has_audio'] else 'não'}")
+    if a.curto:
+        rel = a.json or re.sub(r'\.mp4$', '', a.video, flags=re.I) + '.qa.json'
+        json.dump(out, open(rel, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+        print_curto(itens, out, fps, tl, rel); sys.exit(1 if out['problems'] else 0)
     for x in out['intentional']: print('  intencional: ' + x)
     for x in out['problems']: print('  PROBLEMA: ' + x)
     print('  OK' if not out['problems'] else f"  {len(out['problems'])} problema(s)")
     if a.json: json.dump(out, open(a.json, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     sys.exit(1 if out['problems'] else 0)
+
+def print_curto(itens, out, fps, tl, rel):
+    """Agrupa ocorrências equivalentes (mesmo tipo e mesmo veredito) sem perder nenhum intervalo: s, quadros e cena."""
+    sc = sorted(tl.get('scenes') or [], key=lambda x: x['start'])
+    def cena(t): return next((s['id'] for s in reversed(sc) if t >= s['start'] - 1e-6), None) if len(sc) > 1 else None
+    def iv(x):
+        t0 = x['t0']; t1 = x['t1'] if x['t1'] is not None else t0; q0 = round(t0 * fps); q1 = max(q0, round(t1 * fps) - 1); c = cena(t0)
+        return (f'{t0:.2f}–{t1:.2f} s' if t1 - t0 > 1e-6 else f'{t0:.2f} s') + f' (q{q0}' + (f'–{q1}' if q1 > q0 else '') + ')' + (f' [{c}]' if c else '')
+    grupos = {}
+    for x in itens:   # sem tempo (fps, decodificação, timeline): cada mensagem é um grupo próprio, impressa inteira
+        grupos.setdefault((x['intencional'] is None, x['kind'] + '|' + (x['intencional'] or '') if x['t0'] is not None else x['kind'] + '|' + x['msg']), []).append(x)
+    for (prob, _), xs in sorted(grupos.items(), key=lambda kv: kv[0][0]):   # intencionais primeiro, problemas por último (como no modo normal)
+        rot, kind = ('PROBLEMA' if prob else 'intencional'), xs[0]['kind']
+        if xs[0]['t0'] is None: print(f"  {rot}: {kind}: {xs[0]['msg']}"); continue
+        extra = f" · {sum(max(1, round(((x['t1'] if x['t1'] is not None else x['t0']) - x['t0']) * fps)) for x in xs)} quadro(s)" if kind == 'dupes' else ''
+        print(f"  {rot}: {kind} ×{len(xs)}{extra}" + (f" (declarado: {xs[0]['intencional']})" if not prob else '') + ': ' + ', '.join(iv(x) for x in xs))
+    print('  OK' if not out['problems'] else f"  BLOQUEADO: {len(out['problems'])} problema(s) — studio.py promote recusa este render")
+    print(f'  relatório completo: {rel}')
 
 if __name__ == '__main__': main()

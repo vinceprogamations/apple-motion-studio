@@ -1,15 +1,17 @@
 # Texto de tela (copy) + música — etapa obrigatória ANTES do storyboard
 
 Regra do usuário (27/11/2026): "primeiro pense nos textos e músicas e depois construa a animação com SFX em cima". Ela veio
-do filme de Natal: o slogan apareceu duas vezes, no título ("Seu sistema, pra você") e no fecho, porque os textos foram
+de um filme festivo: o slogan apareceu duas vezes, no título e no fecho, porque os textos foram
 escritos durante a animação. Este método funciona sozinho. Se os plugins `copy-that-sells` e `Social Media Skills`
 (`hook-writer`, `reels-script`) estiverem instalados, use-os **dentro** desta etapa, para gerar alternativas, sem pular o checklist.
 
 ## Ordem das decisões
 1. **Ideia em uma frase** (o que o espectador entende) e **o inimigo** (a dor concreta que o filme derrota).
 2. **Roteiro de texto**: todo texto que aparece na tela, em ordem, com a função e o tempo aproximado de cada um.
-3. **Trilha** escolhida (ou as opções reservadas ao usuário) com a **grade**: BPM, drop, respiros (`scripts/batidas.py`, envelope RMS).
-   A virada do texto cai no drop.
+3. **Direção de som** (`scripts/direcao_som.py estado <projeto>`: a pergunta dos três modos só quando está aberta) e **trilha**
+   escolhida (ou as opções reservadas ao usuário) a partir de uma **hipótese audível**, com a **grade**: BPM, drop, respiros, mudanças
+   de frase e instrumentação (`scripts/batidas.py`, envelope RMS). A virada do texto cai no drop. Modo 3: `references/sfx-apple-beta.md`
+   § Música que resolve o briefing.
 4. Depois: storyboard → animação → revisão → **SFX em cima da imagem pronta**. Respeite as decisões reservadas (`studio.py state gate`).
 
 ## Estrutura (gancho → dor → virada → prova → fecho)

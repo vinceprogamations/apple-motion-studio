@@ -38,6 +38,18 @@ def repitch(x, k):
 def env(x): e = np.abs(x).max(1); w = int(0.01 * SR); return np.convolve(e, np.ones(w) / w, 'same')
 def onset(x): e = env(x); return int(np.argmax(e > e.max() * 0.08))
 def tail_end(x): e = env(x); idx = np.where(e > e.max() * 0.05)[0]; return int(idx[-1]) if len(idx) else len(x)
+def timbre(s):
+    """Duração audível (acima de −30 dB do pico) e centroide espectral no começo e no fim dela: acha risers/downers
+    sintéticos e caudas longas antes de alguém ouvir (caso real, 28/11/2026: um "Bass Drop & Downer" de 4,5 s soou como "nave")."""
+    m = s.mean(1) if s.ndim > 1 else s; n, h = 4096, 2048
+    if len(m) < n * 2: return len(m) / SR, None, None
+    fr = np.lib.stride_tricks.sliding_window_view(m, n)[::h] * np.hanning(n); S = np.abs(np.fft.rfft(fr)); fq = np.fft.rfftfreq(n, 1 / SR)
+    e = S.sum(1); on = np.where(20 * np.log10(e / (e.max() + 1e-12) + 1e-12) > -30)[0]
+    if len(on) < 4: return len(m) / SR, None, None
+    a, b = on[0], on[-1]; k = max(1, (b - a) // 3); cen = (S * fq).sum(1) / (e + 1e-12)
+    c0 = float(np.average(cen[a:a + k], weights=e[a:a + k])); c1 = float(np.average(cen[b - k + 1:b + 1], weights=e[b - k + 1:b + 1]))
+    return (b - a) * h / SR, c0, c1
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('cues'); ap.add_argument('out'); ap.add_argument('--lib', action='append', required=True)
     ap.add_argument('--events'); ap.add_argument('--len', type=float, default=None); ap.add_argument('--gain', type=float, default=0); ap.add_argument('--quant', type=float, default=0); ap.add_argument('--stems')
@@ -51,7 +63,7 @@ def main():
             return q(EV[c[key]]) + c.get('offset', 0)
         return c[fallback] + c.get('offset', 0)
     def tval(v): return q(EV[v]) if isinstance(v, str) else v
-    L = a.len or EV.get('end') or 20; N = int(L * SR); mix = np.zeros((N + SR * 4, 2)); cache = {}; placed = []; late = []; stems = {}
+    L = a.len or EV.get('end') or 20; N = int(L * SR); mix = np.zeros((N + SR * 4, 2)); cache = {}; placed = []; late = []; sweeps = []; longs = []; stems = {}
     def put(name, st, sig):
         if name not in stems: stems[name] = np.zeros_like(mix)
         stems[name][st:st + len(sig)] += sig
@@ -72,6 +84,10 @@ def main():
             st = int(t0 * SR); mix[st:st + n] += body * g[:, None]; put(c.get('stem', 'musica'), st, body * g[:, None]); print(f"BED {t0:6.2f}-{t1:5.2f}  {c['db']:+5.1f} dB  {os.path.basename(f)[:64]}"); continue
         if c.get('dur'): n = int(c['dur'] * SR); s = s[:n].copy(); fade = min(n, int(0.08 * SR)); s[-fade:] *= np.linspace(1, 0, fade)[:, None]
         pan = c.get('pan', 0); s = s * 10 ** (c['db'] / 20) * np.array([np.sqrt((1 - pan) / 2), np.sqrt((1 + pan) / 2)]) * 1.41
+        if not c.get('timbre_ok'):   # "timbre_ok": true na cue = varredura/cauda intencional, sem aviso
+            d_, c0, c1 = timbre(s)
+            if c0 and d_ >= 1.2 and (c1 / c0 < 0.6 or c1 / c0 > 1.8): sweeps.append((when(c), c.get('event', ''), os.path.basename(f), d_, c0, c1))
+            elif d_ >= 3.0: longs.append((when(c), c.get('event', ''), os.path.basename(f), d_))
         al = c.get('align', 'peak'); ref = {'peak': int(np.argmax(env(s))), 'start': onset(s), 'end': tail_end(s)}[al]
         if al == 'start':   # golpe com ataque lento (booms de trailer, whooshes): alinhar pelo início deixa o PICO atrasado na imagem
             lag = (int(np.argmax(env(s))) - onset(s)) / SR
@@ -93,6 +109,12 @@ def main():
     worst = 0
     for t, ev, name, lag in late:
         print(f"AVISO: {ev or t:} '{name[:48]}' alinhado pelo início, mas o pico chega {lag * 1000:.0f} ms depois — o golpe vai soar ATRASADO na imagem. Use \"align\": \"peak\" (ou confira se o atraso é intencional).")
+    for t, ev, name, d_, c0, c1 in sweeps:
+        print(f"AVISO TIMBRE: {ev or t:} '{name[:48]}' varre de {c0:.0f} para {c1:.0f} Hz em {d_:.1f} s ({'downer' if c1 < c0 else 'riser'} sintético: "
+              f"costuma soar sci-fi/\"nave\"). Troque, encurte com \"dur\" ou marque \"timbre_ok\": true se for intencional.")
+    for t, ev, name, d_ in longs:
+        print(f"AVISO TIMBRE: {ev or t:} '{name[:48]}' soa por {d_:.1f} s (até ~{(t if isinstance(t, (int, float)) else 0) + d_:.1f} s do filme): cauda longa por baixo "
+              f"de tudo. Encurte com \"dur\" ou marque \"timbre_ok\": true.")
     for t, al, ev, name, actual in sorted(placed):
         err = (actual - t) * 1000; worst = max(worst, abs(err)); print(f"{t:6.3f}s  {ev[:14]:14s} {al:5s}  {err:+6.1f} ms  {name[:58]}")
     print(f"sync: {len(placed)} cues, worst offset {worst:.1f} ms (1 frame at 24 fps = 41.7 ms)   peak {20 * np.log10(np.abs(mix).max() + 1e-9):.1f} dBFS")
